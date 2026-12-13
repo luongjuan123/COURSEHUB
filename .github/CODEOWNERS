@@ -1,0 +1,42 @@
+# ==============================================================================
+# GitHub CODEOWNERS — CourseHub Cloud (Nhóm 5 thành viên)
+# ==============================================================================
+# HƯỚNG DẪN TUẦN 1 (TV1):
+#   Thay thế @tv1-github ... @tv5-github bằng username GitHub thật của 5 thành viên.
+#   Khi bật Branch Protection + "Require review from Code Owners", GitHub sẽ tự động
+#   tag đúng người sở hữu khi có người sửa nhầm hoặc sửa chéo file!
+# ==============================================================================
+
+# Mặc định: Nhóm trưởng (TV1) review các file gốc dùng chung
+*                           @tv1-github
+
+# TV1 — Cloud/DevOps & Terraform
+/terraform/                 @tv1-github
+/docs/architecture.png      @tv1-github
+
+# TV2 — Backend & Security
+/backend/src/               @tv2-github
+/backend/tests/             @tv2-github
+/backend/package.json       @tv2-github
+/backend/package-lock.json  @tv2-github
+
+# TV3 — Frontend & UX
+/frontend/                  @tv3-github
+
+# TV4 — Database, Docker & CI/CD
+/backend/db/                @tv4-github
+/Dockerfile                 @tv4-github
+/.dockerignore              @tv4-github
+/docker-compose.yml         @tv4-github
+/.env.example               @tv4-github
+/.github/workflows/         @tv4-github
+
+# TV5 — QA, Load Test & Documentation
+/tests/                     @tv5-github
+/docs/test-results.md       @tv5-github
+/docs/checklist.md          @tv5-github
+/docs/team-roles.md         @tv5-github
+/README.md                  @tv5-github
+
+# File dùng chung quan trọng (cần 2 bên liên quan cùng duyệt)
+/docs/api-contract.md       @tv2-github @tv3-github @tv4-github

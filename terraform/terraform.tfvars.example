@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars locally (DO NOT commit terraform.tfvars to Git)
+cloud_provider     = "gcp"
+project_id         = "replace-with-your-gcp-project-id"
+region             = "asia-southeast1"
+environment        = "prod"
+container_image    = "asia-southeast1-docker.pkg.dev/replace-project/coursehub/app:v1.0"
+monthly_budget_usd = 10

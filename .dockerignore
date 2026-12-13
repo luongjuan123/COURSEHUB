@@ -1,0 +1,33 @@
+# Git & local config
+.git
+.gitignore
+.gitattributes
+.editorconfig
+
+# Secrets & env
+.env
+.env.*
+
+# Dependencies & builds
+node_modules
+**/node_modules
+dist
+**/dist
+build
+coverage
+*.log
+
+# Non-runtime directories
+docs
+terraform
+tests
+.github
+
+# Documentation & IDE/AI files
+*.md
+.vscode
+.idea
+.cursor
+.claude
+.windsurf
+.gemini

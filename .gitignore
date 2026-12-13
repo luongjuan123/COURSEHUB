@@ -1,0 +1,53 @@
+# === Secrets & Environment (TUYỆT ĐỐI KHÔNG ĐẨY LÊN GIT) ===
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+gcp-key*.json
+aws-credentials*
+secrets/
+
+# === Terraform ===
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/*.tfvars
+!terraform/terraform.tfvars.example
+terraform/.terraform.lock.hcl
+
+# === Node.js / Build / Logs ===
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# === Test & Temporary Artifacts ===
+.cache/
+tmp/
+*.tmp
+
+# === OS / IDE / AI Agent Local State ===
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.cursor/
+.claude/
+.windsurf/
+.gemini/
+.aider*
+*.local.md

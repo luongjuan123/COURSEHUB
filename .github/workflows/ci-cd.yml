@@ -1,0 +1,68 @@
+name: CI/CD — CourseHub Cloud
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Verify Secrets, Syntax & Builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Security check — forbid tracked secrets or .env
+        run: |
+          if git ls-files | grep -E '(^\.env$|\.env\.|service-account.*\.json|\.pem$|\.key$|\.tfstate$)'; then
+            echo "ERROR: Secret or .env file detected in Git tracking!"
+            exit 1
+          fi
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install & syntax-check Backend
+        working-directory: backend
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          node --check src/server.js
+          node --check src/config/db.js
+          npm test --if-present
+
+      - name: Install & build Frontend
+        working-directory: frontend
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          npm run build
+
+  docker-build:
+    name: Validate Multi-stage Docker Build
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t coursehub-cloud:ci .
+
+  # ============================================================================
+  # TUẦN 6 — TV4 hoàn thiện job Deploy khi chọn xong GCP Cloud Run hoặc AWS ECS
+  # ============================================================================
+  # deploy:
+  #   name: Deploy to Cloud (main only)
+  #   runs-on: ubuntu-latest
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   needs: docker-build
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #     - name: Authenticate to GCP / AWS (OIDC / GitHub Secrets)
+  #       run: echo "Configure Cloud Auth here"
+  #     - name: Push image with commit SHA tag & deploy
+  #       run: echo "Deploy container and verify /health"
