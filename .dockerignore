@@ -7,6 +7,38 @@
 # Secrets & env
 .env
 .env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+gcp-key*.json
+aws-credentials*
+secrets
+**/secrets
+*.tfvars
+*.tfstate
+*.tfstate.*
+*.dump
+*.sql.gz
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*service-account*.json
+**/*service_account*.json
+**/*credentials*.json
+**/gcp-key*.json
+**/aws-credentials*
+**/*.tfvars
+**/*.tfvars.json
+**/*.tfstate
+**/*.tfstate.*
+**/*.dump
+**/*.sql.gz
 
 # Dependencies & builds
 node_modules
@@ -31,3 +63,5 @@ tests
 .claude
 .windsurf
 .gemini
+__pycache__
+**/__pycache__
