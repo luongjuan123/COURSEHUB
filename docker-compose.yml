@@ -3,19 +3,19 @@
 # ==============================================================================
 # Chạy toàn bộ stack:  docker compose up --build
 # Chỉ chạy DB cho dev: docker compose up db -d
+# Tạo demo sau khi stack sẵn sàng: docker compose --profile tools run --rm seed-demo
 # ==============================================================================
 
 services:
   db:
     image: postgres:16-alpine
-    container_name: coursehub-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-coursehub}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coursehub_dev_pass}
       POSTGRES_DB: ${POSTGRES_DB:-coursehub}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
@@ -28,14 +28,13 @@ services:
 
   backend:
     image: node:20-alpine
-    container_name: coursehub-backend
     working_dir: /app
-    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    command: sh -c "if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock --no-audit --no-fund; fi && npm run dev"
     depends_on:
       db:
         condition: service_healthy
     environment:
-      PORT: ${PORT:-8080}
+      PORT: "8080"
       NODE_ENV: development
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
       DATABASE_URL: postgresql://${POSTGRES_USER:-coursehub}:${POSTGRES_PASSWORD:-coursehub_dev_pass}@db:5432/${POSTGRES_DB:-coursehub}
@@ -43,27 +42,75 @@ services:
       STORAGE_BUCKET: ${STORAGE_BUCKET:-coursehub-submissions-bucket}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${PORT:-8080}:8080"
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
 
   frontend:
     image: node:20-alpine
-    container_name: coursehub-frontend
     working_dir: /app
-    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
+    # Keep the browser API base relative; Vite's proxy runs inside this container.
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock --no-audit --no-fund; fi
+        exec node --input-type=module -e '
+          import { createServer } from "vite";
+          const server = await createServer({
+            server: {
+              host: "0.0.0.0",
+              proxy: {
+                "/api": { target: "http://backend:8080", changeOrigin: true },
+                "/health": { target: "http://backend:8080", changeOrigin: true }
+              }
+            }
+          });
+          await server.listen();
+          server.printUrls();
+        '
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
-      VITE_API_BASE_URL: http://localhost:8080
+      VITE_API_BASE_URL: ""
     ports:
-      - "5173:5173"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  seed-demo:
+    profiles: [tools]
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock --no-audit --no-fund; fi && node db/seed-demo.cjs"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-coursehub}:${POSTGRES_PASSWORD:-coursehub_dev_pass}@db:5432/${POSTGRES_DB:-coursehub}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    volumes:
+      - ./backend:/app:ro
+      - seed_node_modules:/app/node_modules
 
 volumes:
   pgdata:
   backend_node_modules:
   frontend_node_modules:
+  seed_node_modules:
