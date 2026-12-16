@@ -93,8 +93,13 @@ Git and do not upload them as public CI artifacts.
 
 ## Handoff
 
-- TV1 supplies GCP resources, IAM/OIDC, private database connectivity and billing
-  controls before Cloud deployment starts.
+- A project owner can configure GCP directly using the self-service
+  [deployment and operations guide](../../.github/workflows/GCP.md). It does not
+  require waiting for TV1's Terraform; the guide distinguishes the Auth Proxy
+  socket model from an actual private-IP network.
+- The explicit `db-tools` Docker target and `operations.cjs` support Cloud DB
+  initialization, snapshot backup and isolated restore. See that guide for IAM,
+  secret references, action inputs and the live verification still required.
 - TV2 supplies backend tests, its lockfile and working authentication/submission
   APIs. The database checks do not replace application tests.
 - TV3 supplies its lockfile and verifies the UI on the running stack.

@@ -1,0 +1,147 @@
+name: Deploy and operate GCP
+
+on:
+  workflow_run:
+    workflows: ["CI/CD — CourseHub Cloud"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Operation (bootstrap creates the first public service and demo DB)
+        required: true
+        type: choice
+        options: [publish, bootstrap, deploy, initialize-db, backup, restore, rollback]
+        default: deploy
+      revision:
+        description: Existing ready revision for rollback
+        type: string
+      backup_object:
+        description: backups/path.dump (required for restore; generated for backup when empty)
+        type: string
+      restore_database:
+        description: New database name ending in _restore_test; existing databases are refused
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       vars.GCP_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    concurrency:
+      group: coursehub-gcp-production
+      cancel-in-progress: false
+    env:
+      OPERATION: ${{ inputs.action || 'deploy' }}
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      RELEASE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+      GCP_DEPLOY_ENABLED: ${{ vars.GCP_DEPLOY_ENABLED }}
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
+      GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY || 'coursehub' }}
+      GCP_CLOUD_RUN_SERVICE: ${{ vars.GCP_CLOUD_RUN_SERVICE || 'coursehub-cloud' }}
+      GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      GCP_DB_OPERATIONS_SERVICE_ACCOUNT: ${{ vars.GCP_DB_OPERATIONS_SERVICE_ACCOUNT }}
+      GCP_CLOUD_SQL_CONNECTION_NAME: ${{ vars.GCP_CLOUD_SQL_CONNECTION_NAME }}
+      GCP_DATABASE_URL_SECRET: ${{ vars.GCP_DATABASE_URL_SECRET }}
+      GCP_APP_DB_USER: ${{ vars.GCP_APP_DB_USER || 'coursehub' }}
+      GCP_DB_OPERATIONS_URL_SECRET: ${{ vars.GCP_DB_OPERATIONS_URL_SECRET }}
+      GCP_JWT_SECRET: ${{ vars.GCP_JWT_SECRET }}
+      GCP_SEED_PASSWORD_SECRET: ${{ vars.GCP_SEED_PASSWORD_SECRET }}
+      GCP_STORAGE_BUCKET: ${{ vars.GCP_STORAGE_BUCKET }}
+      GCP_BACKUP_BUCKET: ${{ vars.GCP_BACKUP_BUCKET }}
+      ROLLBACK_REVISION: ${{ inputs.revision }}
+      BACKUP_OBJECT: ${{ inputs.backup_object }}
+      RESTORE_DATABASE: ${{ inputs.restore_database }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Validate configuration before authentication or resource changes
+        run: python3 .github/workflows/scripts/gcp.py check --action "$OPERATION"
+
+      - name: Require successful main CI before publishing or deploying code
+        if: contains(fromJSON('["publish","bootstrap","deploy"]'), env.OPERATION)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          test "$current_main" = "$RELEASE_SHA" || { echo "Main advanced; run the workflow from latest main."; exit 1; }
+          successful=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow 'CI/CD — CourseHub Cloud' --branch main --commit "$RELEASE_SHA" --event push --status success --json headSha --jq length)
+          test "$successful" -gt 0 || { echo "Successful push CI on this main commit is required."; exit 1; }
+
+      # Build before auth so generated short-lived credential files cannot enter layers.
+      - name: Build release images
+        if: env.OPERATION != 'rollback'
+        run: |
+          if [[ "$OPERATION" =~ ^(publish|bootstrap|deploy)$ ]]; then
+            image_tag=$(python3 .github/workflows/scripts/gcp.py tag --action "$OPERATION")
+            docker build --platform linux/amd64 --target runtime -t "$image_tag" .
+            bash .github/workflows/scripts/verify-stack.sh "$image_tag"
+          fi
+          if [[ "$OPERATION" =~ ^(bootstrap|initialize-db|backup|restore)$ ]]; then
+            tools_tag=$(python3 .github/workflows/scripts/gcp.py tag --action "$OPERATION" --tools)
+            docker build --platform linux/amd64 --target db-tools -t "$tools_tag" .
+            bash .github/workflows/scripts/verify-db-operations.sh "$tools_tag"
+          fi
+
+      - name: Recheck main after building and before Cloud authentication
+        if: contains(fromJSON('["publish","bootstrap","deploy"]'), env.OPERATION)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          test "$current_main" = "$RELEASE_SHA" || { echo "Main advanced during build; retry on latest main."; exit 1; }
+
+      - name: Authenticate with short-lived Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Publish immutable image digests
+        if: env.OPERATION != 'rollback'
+        run: |
+          if [[ "$OPERATION" =~ ^(publish|bootstrap|deploy)$ ]]; then
+            image=$(python3 .github/workflows/scripts/gcp.py publish --action "$OPERATION")
+            echo "GCP_IMAGE_DIGEST=$image" >> "$GITHUB_ENV"
+          fi
+          if [[ "$OPERATION" =~ ^(bootstrap|initialize-db|backup|restore)$ ]]; then
+            image=$(python3 .github/workflows/scripts/gcp.py publish --action "$OPERATION" --tools)
+            echo "GCP_DB_IMAGE_DIGEST=$image" >> "$GITHUB_ENV"
+          fi
+
+      - name: Execute release or database operation
+        run: python3 .github/workflows/scripts/gcp.py run --action "$OPERATION" | tee "$RUNNER_TEMP/coursehub-operation.json"
+
+      - name: Record operation result
+        if: success()
+        run: |
+          {
+            echo '### CourseHub GCP operation'
+            echo "Commit: $RELEASE_SHA"
+            echo '```json'
+            cat "$RUNNER_TEMP/coursehub-operation.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

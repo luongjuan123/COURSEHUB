@@ -30,6 +30,7 @@ class TrackedFileCheckTests(unittest.TestCase):
       "terraform/terraform.tfstate.backup", "terraform/.terraform/provider",
       "config/service-account-demo.json", "config/service_account.json",
       "config/credentials.json", "config/aws-credentials", "config/gcp-key.json",
+      "gha-creds-example.json", "config/gha-creds-example.json",
       "secrets/token.txt", "config/secrets/token.txt",
       "folder with spaces/private.key", "folder\nname/.env",
     ):

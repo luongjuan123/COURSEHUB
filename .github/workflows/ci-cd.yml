@@ -18,7 +18,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Test tracked-file policy
+      - name: Test tracked-file policy and GCP release safety
         env:
           PYTHONDONTWRITEBYTECODE: "1"
         run: python3 -m unittest discover -s .github/workflows/scripts -p 'test_*.py' -v
@@ -72,11 +72,16 @@ jobs:
       - name: Build Docker image
         run: docker build -t coursehub-cloud:ci .
 
+      - name: Build explicit PostgreSQL 16 operations image
+        run: docker build --target db-tools -t coursehub-db-ops:ci .
+
+      - name: Verify initialization, snapshot backup and isolated restore
+        run: bash .github/workflows/scripts/verify-db-operations.sh coursehub-db-ops:ci
+
       - name: Verify database, production image, persistence and backup/restore
         run: bash .github/workflows/scripts/verify-stack.sh coursehub-cloud:ci
 
       - name: Verify development Compose and frontend proxy
         run: bash .github/workflows/scripts/verify-compose.sh
 
-  # GCP CD follows in a separate change after TV1 supplies project/registry,
-  # Cloud Run, private Cloud SQL networking, secrets and GitHub OIDC permissions.
+  # deploy-gcp.yml consumes successful main push runs once GCP is configured.

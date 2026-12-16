@@ -22,6 +22,7 @@ def is_forbidden(filename):
     or bool(re.search(r"\.tfstate(?:\.|$)", name))
     or bool(re.search(r"(?:service[-_]?account|credentials).*\.json$", name))
     or name.startswith(("aws-credentials", "gcp-key"))
+    or (name.startswith("gha-creds-") and name.endswith(".json"))
     or "secrets" in path.parts
     or ".terraform" in path.parts
   )

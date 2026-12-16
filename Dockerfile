@@ -18,22 +18,34 @@ ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
-# --- Stage 2: Production Runtime (Node.js Backend + Static Frontend) ---
-FROM node:20-alpine AS runtime
+# --- Stage 2: Existing backend dependencies, shared with explicit DB tools ---
+FROM node:20-alpine AS backend-dependencies
 WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PORT=8080
-
-# Create non-root user for container security
-RUN addgroup -S app && adduser -S app -G app
-
 COPY backend/package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev --no-package-lock --no-audit --no-fund; fi
 
+# --- Optional target: PostgreSQL 16 backup/restore and database initialization ---
+FROM postgres:16-alpine AS db-tools
+RUN apk add --no-cache libstdc++
+COPY --from=backend-dependencies /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --from=backend-dependencies /app/node_modules ./node_modules
+COPY backend/db/init.sql backend/db/seed.sql backend/db/seed-demo.cjs backend/db/operations.cjs ./db/
+USER postgres
+ENTRYPOINT ["node", "db/operations.cjs"]
+CMD ["help"]
+
+# --- Final/default stage: Production Backend + Static Frontend ---
+FROM node:20-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=8080
+RUN addgroup -S app && adduser -S app -G app
+COPY --from=backend-dependencies /app/package.json ./
+COPY --from=backend-dependencies /app/node_modules ./node_modules
 COPY backend/src ./src
 # Explicit DB initialization tools; never invoked automatically by the server.
-COPY backend/db/init.sql backend/db/seed.sql backend/db/seed-demo.cjs ./db/
+COPY backend/db/init.sql backend/db/seed.sql backend/db/seed-demo.cjs backend/db/operations.cjs ./db/
 COPY --from=frontend-builder /frontend/dist ./public
 
 RUN chown -R app:app /app
