@@ -7,6 +7,10 @@
 --   - Ghi chú khởi tạo 2 tài khoản demo (không hardcode mật khẩu thật trong Git)
 -- ==============================================================================
 
+BEGIN;
+-- Serialize seed runs without changing the API's table schema.
+LOCK TABLE syllabus_weeks, assignments IN SHARE ROW EXCLUSIVE MODE;
+
 INSERT INTO syllabus_weeks (week_number, title, description, slide_url)
 VALUES
   (1, 'Tuần 1: Tổng quan Cloud Computing & Kiến trúc 3 tầng', 'Giới thiệu mô hình IaaS, PaaS, SaaS và thiết kế kiến trúc CourseHub Cloud.', 'https://example.com/slides/week-01'),
@@ -21,7 +25,7 @@ VALUES
   (10, 'Tuần 10: Bảo vệ đồ án & Dọn sạch tài nguyên Cloud', 'Tổng duyệt 11 tiêu chí, demo hệ thống trực tiếp và terraform destroy.', 'https://example.com/slides/week-10')
 ON CONFLICT (week_number) DO NOTHING;
 
--- 6 bài tập mẫu phân bổ qua các tuần (chỉ chèn nếu chưa có bài tập nào)
+-- Chỉ thêm bài mẫu còn thiếu; giữ nguyên bài tập và hạn nộp đã tồn tại.
 INSERT INTO assignments (week_id, title, description, due_date, status)
 SELECT sw.id, v.title, v.description, v.due_date, v.status
 FROM (
@@ -34,13 +38,19 @@ FROM (
     (9, 'Lab 06 — Kiểm thử tải k6 & Backup/Restore DB', 'Thực hiện test T1–T7 và báo cáo phân vị P95 dưới 100 VU.', NOW() + INTERVAL '63 days', 'OPEN')
 ) AS v(week_num, title, description, due_date, status)
 JOIN syllabus_weeks sw ON sw.week_number = v.week_num
-WHERE NOT EXISTS (SELECT 1 FROM assignments LIMIT 1);
+WHERE NOT EXISTS (
+  SELECT 1 FROM assignments a
+  WHERE a.week_id = sw.id AND a.title = v.title
+);
+
+COMMIT;
 
 -- ==============================================================================
 -- GHI CHÚ QUAN TRỌNG VỀ 2 TÀI KHOẢN DEMO (TV4 + TV2 phối hợp hoàn thiện ở Tuần 2):
 --   Không hardcode mật khẩu thật trong file SQL đẩy lên Git!
---   TV2/TV4 viết script Node.js `backend/scripts/seed.js` đọc mật khẩu demo từ biến
---   môi trường (ví dụ SEED_DEMO_PASSWORD) để băm bằng bcrypt và nạp:
+--   Chạy `node db/seed-demo.cjs` từ backend sau khi nạp schema và seed.sql.
+--   Script đọc DATABASE_URL và SEED_DEMO_PASSWORD từ biến môi trường, băm bằng
+--   bcrypt; không ghi đè tài khoản/bài nộp đã tồn tại. Không chạy tự động khi app lên.
 --     1. Giảng viên: instructor@coursehub.demo (role: 'INSTRUCTOR')
 --     2. Sinh viên:  student@coursehub.demo    (role: 'STUDENT')
 --   Cùng 2 bản ghi mẫu trong bảng `submissions` (2 Đã nộp, 4 Chưa nộp)

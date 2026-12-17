@@ -6,20 +6,25 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Verify Secrets, Syntax & Builds
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Security check — forbid tracked secrets or .env
-        run: |
-          if git ls-files | grep -E '(^\.env$|\.env\.|service-account.*\.json|\.pem$|\.key$|\.tfstate$)'; then
-            echo "ERROR: Secret or .env file detected in Git tracking!"
-            exit 1
-          fi
+      - name: Test tracked-file policy and GCP release safety
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 -m unittest discover -s .github/workflows/scripts -p 'test_*.py' -v
+
+      - name: Security check — forbid tracked secret artifacts
+        run: python3 .github/workflows/scripts/check_tracked_files.py
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -29,20 +34,36 @@ jobs:
       - name: Install & syntax-check Backend
         working-directory: backend
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
-          node --check src/server.js
-          node --check src/config/db.js
-          npm test --if-present
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock --no-audit --no-fund; fi
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find src db -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0)
+
+      - name: Run Backend tests when available
+        working-directory: backend
+        run: |
+          test_files=()
+          if [ -d tests ]; then
+            while IFS= read -r -d '' file; do
+              test_files+=("$file")
+            done < <(find tests -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0)
+          fi
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "::warning::No backend tests found. TV2 must add tests; syntax/build checks do not verify application behavior."
+          else
+            node --test "${test_files[@]}"
+          fi
 
       - name: Install & build Frontend
         working-directory: frontend
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-package-lock --no-audit --no-fund; fi
           npm run build
 
   docker-build:
-    name: Validate Multi-stage Docker Build
+    name: Validate Docker, Database & Restore
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: verify
     steps:
       - name: Checkout repository
@@ -51,18 +72,16 @@ jobs:
       - name: Build Docker image
         run: docker build -t coursehub-cloud:ci .
 
-  # ============================================================================
-  # TUẦN 6 — TV4 hoàn thiện job Deploy khi chọn xong GCP Cloud Run hoặc AWS ECS
-  # ============================================================================
-  # deploy:
-  #   name: Deploy to Cloud (main only)
-  #   runs-on: ubuntu-latest
-  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-  #   needs: docker-build
-  #   steps:
-  #     - name: Checkout repository
-  #       uses: actions/checkout@v4
-  #     - name: Authenticate to GCP / AWS (OIDC / GitHub Secrets)
-  #       run: echo "Configure Cloud Auth here"
-  #     - name: Push image with commit SHA tag & deploy
-  #       run: echo "Deploy container and verify /health"
+      - name: Build explicit PostgreSQL 16 operations image
+        run: docker build --target db-tools -t coursehub-db-ops:ci .
+
+      - name: Verify initialization, snapshot backup and isolated restore
+        run: bash .github/workflows/scripts/verify-db-operations.sh coursehub-db-ops:ci
+
+      - name: Verify database, production image, persistence and backup/restore
+        run: bash .github/workflows/scripts/verify-stack.sh coursehub-cloud:ci
+
+      - name: Verify development Compose and frontend proxy
+        run: bash .github/workflows/scripts/verify-compose.sh
+
+  # deploy-gcp.yml consumes successful main push runs once GCP is configured.
