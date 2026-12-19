@@ -1,7 +1,29 @@
-# Copy to terraform.tfvars locally (DO NOT commit terraform.tfvars to Git)
-cloud_provider     = "gcp"
-project_id         = "replace-with-your-gcp-project-id"
-region             = "asia-southeast1"
-environment        = "prod"
-container_image    = "asia-southeast1-docker.pkg.dev/replace-project/coursehub/app:v1.0"
-monthly_budget_usd = 10
+# ==============================================================================
+# CourseHub Cloud — Terraform Variables Example (Owned by TV1)
+# ==============================================================================
+# Copy thành terraform.tfvars trên máy cá nhân (KHÔNG BAO GIỜ commit .tfvars):
+#   cp terraform.tfvars.example terraform.tfvars
+# ==============================================================================
+
+project_id = "replace-with-your-gcp-project-id"
+region     = "asia-southeast1"
+environment = "prod"
+
+# Sau khi TV4/TV1 đẩy Docker image v1.0 lên Artifact Registry, cập nhật URI thật:
+# asia-southeast1-docker.pkg.dev/<PROJECT_ID>/coursehub/coursehub-cloud:v1.0
+container_image = "us-docker.pkg.dev/cloudrun/container/hello"
+
+# Tùy chỉnh chi phí & bảo vệ
+db_tier                    = "db-f1-micro"
+db_deletion_protection     = false
+allow_bucket_force_destroy = true
+max_instances              = 5
+
+# Tên miền tùy chỉnh (để trống nếu dùng URL *.run.app mặc định)
+custom_domain = ""
+
+# Cảnh báo ngân sách & Monitoring
+enable_billing_budget = false
+billing_account_id    = ""
+monthly_budget_usd    = 10
+alert_email           = "team-lead@example.com"
