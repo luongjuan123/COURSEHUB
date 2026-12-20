@@ -13,10 +13,10 @@ Toàn bộ hạ tầng 3 tầng chuẩn bảo mật trong `terraform/` bao gồm
 | File | Thành phần GCP | Vai trò & Thiết lập bảo mật |
 | :--- | :--- | :--- |
 | [versions.tf](versions.tf) | Terraform `>= 1.6.0`, Provider `hashicorp/google ~> 5.40` | Khóa phiên bản provider và đọc metadata Project |
-| [apis.tf](apis.tf) | `google_project_service` (9 APIs) | Bật Cloud Run, Artifact Registry, Cloud SQL, GCS, Secret Manager, Logging, Monitoring, IAM, Billing Budgets |
+| [apis.tf](apis.tf) | `google_project_service` (11 APIs) | Bật Cloud Run, Artifact Registry, Cloud SQL, GCS, Secret Manager, Logging, Monitoring, IAM, IAM Credentials, STS, Billing Budgets |
 | [iam.tf](iam.tf) | `coursehub-runtime` & `coursehub-deployer` SA | Least Privilege: tách biệt SA chạy app và SA deploy CI/CD cho TV4 |
 | [artifact_registry.tf](artifact_registry.tf) | `google_artifact_registry_repository` | Kho chứa Docker image tại `asia-southeast1` + giữ 5 version gần nhất |
-| [storage.tf](storage.tf) | `google_storage_bucket` (Private) | `public_access_prevention = "enforced"`, Uniform Access, versioning + lifecycle 30 ngày |
+| [storage.tf](storage.tf) | `google_storage_bucket` (2 Private Buckets) | Bucket bài nộp & bucket backup DB riêng biệt; `public_access_prevention = "enforced"`, Uniform Access, versioning + lifecycle 30 ngày |
 | [database.tf](database.tf) | `google_sql_database_instance` (PostgreSQL 16) | `db-f1-micro`, 10 GB SSD, **không mở cổng 5432 công khai**, Automated Backup 7 bản |
 | [secrets.tf](secrets.tf) | Secret Manager (`DATABASE_URL`, `JWT_SECRET`, DB pass) | Sinh mật khẩu ngẫu nhiên qua `random_password`, chỉ cấp `secretAccessor` cho `coursehub-runtime` |
 | [main.tf](main.tf) | Cloud Run v2 + Custom Domain Mapping | Scale `0 → 5`, 1 vCPU / 512 MiB, gắn `/cloudsql` Unix socket, Probe `GET /health` |

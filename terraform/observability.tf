@@ -194,7 +194,7 @@ resource "google_monitoring_uptime_check_config" "health" {
     type = "uptime_url"
     labels = {
       project_id = var.project_id
-      host       = replace(google_cloud_run_v2_service.app.uri, "https://", "")
+      host       = var.custom_domain != "" ? var.custom_domain : replace(google_cloud_run_v2_service.app.uri, "https://", "")
     }
   }
 
@@ -219,8 +219,9 @@ resource "google_monitoring_alert_policy" "http_5xx" {
       threshold_value = 5
 
       aggregations {
-        alignment_period   = "300s"
-        per_series_aligner = "ALIGN_SUM"
+        alignment_period     = "300s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
       }
     }
   }
@@ -243,8 +244,8 @@ resource "google_billing_budget" "monthly" {
 
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.monthly_budget_usd)
+      currency_code = var.budget_currency
+      units         = tostring(floor(var.monthly_budget_usd))
     }
   }
 

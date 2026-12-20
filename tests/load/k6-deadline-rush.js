@@ -39,13 +39,15 @@ export default function () {
   // 2. Syllabus 10 weeks
   const syllabusRes = http.get(`${BASE_URL}/api/v1/syllabus`, { headers });
   check(syllabusRes, {
-    'syllabus status is 200 or 401': (r) => r.status === 200 || r.status === 401,
+    'syllabus status is 200 (or 401 without AUTH_TOKEN)': (r) =>
+      AUTH_TOKEN ? r.status === 200 : r.status === 401,
   });
 
-  // 3. Assignments list
-  const assignmentsRes = http.get(`${BASE_URL}/api/v1/assignments`, { headers });
+  // 3. Assignments list (pending filter exercises JOIN + WHERE)
+  const assignmentsRes = http.get(`${BASE_URL}/api/v1/assignments?status=pending`, { headers });
   check(assignmentsRes, {
-    'assignments status is 200 or 401': (r) => r.status === 200 || r.status === 401,
+    'assignments status is 200 (or 401 without AUTH_TOKEN)': (r) =>
+      AUTH_TOKEN ? r.status === 200 : r.status === 401,
   });
 
   sleep(1);

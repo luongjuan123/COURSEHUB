@@ -125,8 +125,14 @@ variable "billing_account_id" {
   default     = ""
 }
 
+variable "budget_currency" {
+  description = "ISO 4217 currency code matching the GCP billing account (e.g., USD or VND)"
+  type        = string
+  default     = "USD"
+}
+
 variable "monthly_budget_usd" {
-  description = "Monthly budget alert threshold in USD"
+  description = "Monthly budget alert threshold amount (in budget_currency units)"
   type        = number
   default     = 10
 }

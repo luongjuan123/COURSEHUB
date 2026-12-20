@@ -27,7 +27,7 @@ Sơ đồ kiến trúc thực tế được lưu tại [../docs/architecture.png
 3. **MFA & Nguyên tắc Đặc quyền tối thiểu (Least Privilege):**
    - Tài khoản Google Owner bật **MFA**, chỉ dùng để khởi tạo Project và phân quyền IAM.
    - Tách riêng 2 Service Account:
-     - `coursehub-runtime`: chỉ có `roles/cloudsql.client`, `roles/logging.logWriter`, `roles/monitoring.metricWriter`, `roles/storage.objectAdmin` (chỉ trên 1 bucket bài nộp) và `roles/secretmanager.secretAccessor` (chỉ trên 2 secret `database-url` và `jwt-secret`).
+     - `coursehub-runtime`: chỉ có `roles/cloudsql.client`, `roles/logging.logWriter`, `roles/monitoring.metricWriter`, `roles/storage.objectAdmin` (chỉ trên 1 bucket bài nộp) và `roles/secretmanager.secretAccessor` (chỉ trên 2 secret `coursehub-cloud-database-url` và `coursehub-cloud-jwt-secret`).
      - `coursehub-deployer` (CI/CD): chỉ có `roles/artifactregistry.writer`, `roles/run.developer` và `roles/iam.serviceAccountUser` trên riêng `coursehub-runtime`.
 
 ---
@@ -52,7 +52,7 @@ Sơ đồ kiến trúc thực tế được lưu tại [../docs/architecture.png
 | :--- | :--- | :---: | :--- |
 | **Compute (Cloud Run v2)** | 512 MiB RAM, 1 vCPU, 15.000 request/tháng, scale min `0` | **0,00 USD** | Nằm trọn trong hạn mức miễn phí 2 triệu request/tháng |
 | **Database (Cloud SQL PG 16)** | `db-f1-micro`, 10 GB PD-SSD, Automated Backup | **9,50 – 14,00 USD** | Tắt instance (`activation-policy=NEVER`) ngoài giờ chấm bài để tối ưu |
-| **Object Storage (GCS)** | 2 GB Standard + 5 GB băng thông tải xuống | **0,05 – 0,50 USD** | Giới hạn dung lượng tối đa 10 MB/file, lifecycle xóa bản cũ |
+| **Object Storage (GCS)** | 2 bucket riêng (bài nộp + backup DB), 2 GB Standard + 5 GB egress | **0,05 – 0,50 USD** | Giới hạn dung lượng tối đa 10 MB/file, lifecycle xóa bản cũ sau 30 ngày |
 | **Logging, Monitoring & Secrets** | < 5 GB log/tháng, 3 secrets trong Secret Manager | **0,00 – 0,20 USD** | Nằm trong hạn mức miễn phí hằng tháng |
 | **Tên miền tùy chỉnh (tùy chọn)** | Tên miền sinh viên (`.me` / `.tech` / `.id.vn`) | **0,00 – 1,00 USD** | Miễn phí năm đầu qua GitHub Student Developer Pack |
 | **Tổng cộng dự kiến** | **Vận hành liên tục 24/7 trong 30 ngày** | **9,55 – 15,70 USD** | **Thực tế trả ~0–3 USD** nếu dùng Credit + tắt DB ngoài giờ |

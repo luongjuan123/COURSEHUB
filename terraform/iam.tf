@@ -63,3 +63,32 @@ resource "google_service_account_iam_member" "deployer_act_as_runtime" {
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deployer.email}"
 }
+
+# --- Isolated Database Operations Service Account (TV4 init / backup / restore) ---
+
+resource "google_service_account" "db_ops" {
+  account_id   = "coursehub-db-ops"
+  display_name = "CourseHub Database Operations SA"
+  description  = "Least-privilege identity for Cloud Run Jobs running DB init, backup, and restore"
+  project      = var.project_id
+
+  depends_on = [google_project_service.enabled["iam.googleapis.com"]]
+}
+
+resource "google_project_iam_member" "db_ops_cloudsql_client" {
+  project = var.project_id
+  role    = "roles/cloudsql.client"
+  member  = "serviceAccount:${google_service_account.db_ops.email}"
+}
+
+resource "google_project_iam_member" "db_ops_log_writer" {
+  project = var.project_id
+  role    = "roles/logging.logWriter"
+  member  = "serviceAccount:${google_service_account.db_ops.email}"
+}
+
+resource "google_service_account_iam_member" "deployer_act_as_db_ops" {
+  service_account_id = google_service_account.db_ops.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deployer.email}"
+}

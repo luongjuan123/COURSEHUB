@@ -9,11 +9,10 @@
 # ==============================================================================
 
 resource "google_cloud_run_v2_service" "app" {
-  name                = var.service_name
-  location            = var.region
-  project             = var.project_id
-  ingress             = "INGRESS_TRAFFIC_ALL"
-  deletion_protection = false
+  name     = var.service_name
+  location = var.region
+  project  = var.project_id
+  ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
     service_account = google_service_account.runtime.email
@@ -93,9 +92,9 @@ resource "google_cloud_run_v2_service" "app" {
 
       startup_probe {
         initial_delay_seconds = 5
-        timeout_seconds       = 3
+        timeout_seconds       = 5
         period_seconds        = 10
-        failure_threshold     = 3
+        failure_threshold     = 12
 
         http_get {
           path = "/health"
@@ -132,6 +131,12 @@ resource "google_cloud_run_v2_service" "app" {
     google_project_iam_member.runtime_cloudsql_client,
     google_storage_bucket_iam_member.runtime_submissions,
   ]
+
+  lifecycle {
+    ignore_changes = [
+      template[0].containers[0].image,
+    ]
+  }
 }
 
 resource "google_cloud_run_v2_service_iam_member" "public_invoker" {

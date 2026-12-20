@@ -3,7 +3,8 @@
 ## 1. Biểu mẫu Đăng ký Thành viên & Cam kết (Hoàn thiện trong Tuần 1)
 - **Tên nhóm:** `[Điền tên nhóm]`
 - **Lớp:** `[Điền lớp]`
-- **Nền tảng Cloud đã chốt:** `[ ] GCP (asia-southeast1)` | `[ ] AWS (ap-southeast-1)`
+- **Nền tảng Cloud đã chốt:** `[x] GCP (asia-southeast1)` | `[ ] AWS (ap-southeast-1)`
+- **GCP Project:** `coursehub-cloud-202612` (`https://coursehub-cloud-gysvbddtla-as.a.run.app`)
 - **Link Repository Git:** `https://github.com/luongjuan123/COURSEHUB`
 
 | Vị trí & Vai trò | Họ và tên | MSSV | GitHub Username | Tỷ lệ dự kiến |

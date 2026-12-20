@@ -46,33 +46,52 @@ check_health() {
     exit 1
   fi
   local health_url="${base_url%/}/health"
+  local tmp_file
+  tmp_file="$(mktemp)"
+  trap 'rm -f "${tmp_file}"' RETURN
   echo "Checking ${health_url} ..."
   local code
-  code="$(curl -sS -o /tmp/coursehub-health.json -w "%{http_code}" "${health_url}")"
-  cat /tmp/coursehub-health.json
+  for attempt in $(seq 1 12); do
+    code="$(curl -sS -o "${tmp_file}" -w "%{http_code}" --max-time 10 "${health_url}" || echo "000")"
+    if [[ "${code}" == "200" ]]; then
+      cat "${tmp_file}"
+      echo ""
+      echo "OK: /health returned HTTP 200"
+      return 0
+    fi
+    if [[ "${attempt}" -lt 12 ]]; then
+      echo "Attempt ${attempt}/12 returned HTTP ${code}; retrying in 5s..."
+      sleep 5
+    fi
+  done
+  cat "${tmp_file}" || true
   echo ""
-  if [[ "${code}" != "200" ]]; then
-    echo "ERROR: Expected HTTP 200 from /health, got ${code}" >&2
-    exit 1
-  fi
-  echo "OK: /health returned HTTP 200"
+  echo "ERROR: Expected HTTP 200 from /health, got ${code}" >&2
+  exit 1
 }
 
 list_resources() {
-  echo "=== [1/5] Cloud Run Services (${REGION}) ==="
-  gcloud run services list --project="${PROJECT_ID}" --region="${REGION}" || true
+  echo "=== [1/7] Cloud Run Services (${REGION}) ==="
+  gcloud run services list --project="${PROJECT_ID}" --region="${REGION}"
   echo ""
-  echo "=== [2/5] Cloud SQL Instances ==="
-  gcloud sql instances list --project="${PROJECT_ID}" --format="table(name,region,databaseVersion,settings.tier,settings.activationPolicy,state)" || true
+  echo "=== [2/7] Cloud Run Jobs (${REGION}) ==="
+  gcloud run jobs list --project="${PROJECT_ID}" --region="${REGION}"
   echo ""
-  echo "=== [3/5] Cloud Storage Buckets ==="
-  gcloud storage buckets list --project="${PROJECT_ID}" --format="table(name,location,storageClass,iamConfiguration.publicAccessPrevention)" || true
+  echo "=== [3/7] Cloud SQL Instances ==="
+  gcloud sql instances list --project="${PROJECT_ID}" --format="table(name,region,databaseVersion,settings.tier,settings.activationPolicy,state)"
   echo ""
-  echo "=== [4/5] Artifact Registry Repositories (${REGION}) ==="
-  gcloud artifacts repositories list --project="${PROJECT_ID}" --location="${REGION}" || true
+  echo "=== [4/7] Cloud Storage Buckets ==="
+  gcloud storage buckets list --project="${PROJECT_ID}" --format="table(name,location,storageClass,iamConfiguration.publicAccessPrevention)"
   echo ""
-  echo "=== [5/5] Static External IP Addresses ==="
-  gcloud compute addresses list --project="${PROJECT_ID}" || true
+  echo "=== [5/7] Artifact Registry Repositories (${REGION}) ==="
+  gcloud artifacts repositories list --project="${PROJECT_ID}" --location="${REGION}"
+  echo ""
+  echo "=== [6/7] Secret Manager Secrets ==="
+  gcloud secrets list --project="${PROJECT_ID}" --format="table(name,createTime)"
+  echo ""
+  echo "=== [7/7] Static External IP Addresses & Compute Disks ==="
+  gcloud compute addresses list --project="${PROJECT_ID}"
+  gcloud compute disks list --project="${PROJECT_ID}"
 }
 
 case "${CMD}" in
@@ -110,6 +129,13 @@ case "${CMD}" in
     require_project
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     TF_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+    if [[ -f "${TF_DIR}/terraform.tfvars" ]]; then
+      TF_PROJECT="$(grep -E '^[[:space:]]*project_id[[:space:]]*=' "${TF_DIR}/terraform.tfvars" | head -n1 | sed -E 's/.*=[[:space:]]*"([^"]+)".*/\1/')"
+      if [[ -n "${TF_PROJECT}" && "${TF_PROJECT}" != "${PROJECT_ID}" ]]; then
+        echo "ERROR: Requested PROJECT_ID '${PROJECT_ID}' does not match terraform.tfvars project_id '${TF_PROJECT}'." >&2
+        exit 1
+      fi
+    fi
     echo "Running terraform destroy in ${TF_DIR} ..."
     terraform -chdir="${TF_DIR}" destroy -auto-approve
     echo ""

@@ -27,6 +27,11 @@ output "submissions_bucket" {
   value       = google_storage_bucket.submissions.name
 }
 
+output "backups_bucket" {
+  description = "Separate private GCS bucket name for database backup/restore verification"
+  value       = google_storage_bucket.backups.name
+}
+
 output "cloud_sql_instance_name" {
   description = "Cloud SQL PostgreSQL 16 instance name"
   value       = google_sql_database_instance.postgres.name
@@ -45,6 +50,11 @@ output "runtime_service_account_email" {
 output "deployer_service_account_email" {
   description = "CI/CD deployer service account email (for TV4 GitHub Actions)"
   value       = google_service_account.deployer.email
+}
+
+output "db_ops_service_account_email" {
+  description = "Isolated DB operations service account email (for TV4 init/backup/restore jobs)"
+  value       = google_service_account.db_ops.email
 }
 
 output "monitoring_dashboard_id" {
