@@ -7,6 +7,7 @@
 - **Public HTTPS URL (Live):** https://coursehub-cloud-gysvbddtla-as.a.run.app
 - **Health Check Endpoint:** https://coursehub-cloud-gysvbddtla-as.a.run.app/health
 - **GCP Project:** `coursehub-cloud-202612` (`asia-southeast1` — Singapore)
+- **Tài liệu nộp cuối kỳ:** [Báo cáo PDF (19 trang)](docs/BaoCao_CourseHub_Cloud.pdf) · [Báo cáo Word (Times New Roman)](docs/BaoCao_CourseHub_Cloud.docx) · [Slide thuyết trình (14 slide PDF)](docs/Slide_CourseHub_Cloud.pdf) · [Slide tương tác HTML](docs/Slide_CourseHub_Cloud.html) · [Kịch bản Video demo (6:15)](docs/video-demo-script.md) · [Ảnh chụp live](docs/screenshots/)
 
 ---
 
