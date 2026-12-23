@@ -29,24 +29,25 @@
 
 ---
 
-## 3. Danh sách 14 REST Endpoints chuẩn
+## 3. Danh sách 15 REST Endpoints chuẩn
 
 | # | Method | Endpoint | Quyền | Mã HTTP chuẩn | Mô tả |
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | 1 | `GET` | `/health` | Công khai | `200`, `503` | Chạy `SELECT 1` kiểm tra kết nối PostgreSQL |
 | 2 | `POST` | `/api/v1/auth/register` | Công khai | `201`, `400`, `409` | Đăng ký tài khoản `STUDENT` mới (mật khẩu >= 8 ký tự, email hợp lệ) |
 | 3 | `POST` | `/api/v1/auth/login` | Công khai | `200`, `401` | Xác thực email/mật khẩu, trả về JWT `access_token` và `user` |
-| 4 | `GET` | `/api/v1/syllabus` | Đăng nhập | `200` | Lấy danh sách 10 tuần học kèm danh sách bài tập từng tuần |
-| 5 | `POST` | `/api/v1/syllabus` | `INSTRUCTOR` | `201`, `400`, `403` | Tạo tuần học mới |
-| 6 | `PUT` | `/api/v1/syllabus/:id` | `INSTRUCTOR` | `200`, `400`, `403`, `404` | Cập nhật `title`, `description`, `slide_url` |
-| 7 | `DELETE` | `/api/v1/syllabus/:id` | `INSTRUCTOR` | `200`, `403`, `404` | Xóa một tuần học |
-| 8 | `GET` | `/api/v1/assignments` | Đăng nhập | `200` | Lấy danh sách bài tập; hỗ trợ `?status=pending` (Chưa nộp) và `?status=completed` (Đã nộp) |
-| 9 | `POST` | `/api/v1/assignments` | `INSTRUCTOR` | `201`, `400`, `403` | Tạo bài tập mới (`week_id`, `title`, `description`, `due_date`) |
-| 10 | `PUT` | `/api/v1/assignments/:id` | `INSTRUCTOR` | `200`, `400`, `403`, `404` | Cập nhật thông tin hoặc hạn nộp bài tập |
-| 11 | `DELETE` | `/api/v1/assignments/:id` | `INSTRUCTOR` | `200`, `403`, `404` | Xóa bài tập |
-| 12 | `POST` | `/api/v1/submissions` | `STUDENT` | `201`, `400`, `403` | Nộp bài mới (upload file <= 10 MB hoặc `submission_url` + `note`) |
-| 13 | `PUT` | `/api/v1/submissions/:id` | `STUDENT` | `200`, `400`, `403`, `404` | Cập nhật bài nộp (chỉ chủ sở hữu) |
-| 14 | `DELETE` | `/api/v1/submissions/:id` | `STUDENT` | `200`, `403`, `404` | Xóa bài nộp (chuyển trạng thái bài tập về Chưa nộp) |
+| 4 | `GET` | `/api/v1/courses` | Đăng nhập | `200` | Lấy danh sách môn học kèm số tuần học, tổng bài tập và số bài đã nộp |
+| 5 | `GET` | `/api/v1/syllabus` | Đăng nhập | `200` | Lấy danh sách tuần học kèm bài tập; hỗ trợ `?course_id=<id>` (mặc định `1`) |
+| 6 | `POST` | `/api/v1/syllabus` | `INSTRUCTOR` | `201`, `400`, `403` | Tạo tuần học mới (`course_id` tùy chọn, mặc định `1`) |
+| 7 | `PUT` | `/api/v1/syllabus/:id` | `INSTRUCTOR` | `200`, `400`, `403`, `404` | Cập nhật `title`, `description`, `slide_url` |
+| 8 | `DELETE` | `/api/v1/syllabus/:id` | `INSTRUCTOR` | `200`, `403`, `404` | Xóa một tuần học |
+| 9 | `GET` | `/api/v1/assignments` | Đăng nhập | `200` | Lấy danh sách bài tập; hỗ trợ `?course_id=<id>` (mặc định `1`), `?status=pending` và `?status=completed` |
+| 10 | `POST` | `/api/v1/assignments` | `INSTRUCTOR` | `201`, `400`, `403` | Tạo bài tập mới (`week_id`, `title`, `description`, `due_date`) |
+| 11 | `PUT` | `/api/v1/assignments/:id` | `INSTRUCTOR` | `200`, `400`, `403`, `404` | Cập nhật thông tin hoặc hạn nộp bài tập |
+| 12 | `DELETE` | `/api/v1/assignments/:id` | `INSTRUCTOR` | `200`, `403`, `404` | Xóa bài tập |
+| 13 | `POST` | `/api/v1/submissions` | `STUDENT` | `201`, `400`, `403` | Nộp bài mới (upload file <= 10 MB hoặc `submission_url` + `note`) |
+| 14 | `PUT` | `/api/v1/submissions/:id` | `STUDENT` | `200`, `400`, `403`, `404` | Cập nhật bài nộp (chỉ chủ sở hữu) |
+| 15 | `DELETE` | `/api/v1/submissions/:id` | `STUDENT` | `200`, `403`, `404` | Xóa bài nộp (chuyển trạng thái bài tập về Chưa nộp) |
 
 ---
 
@@ -95,8 +96,9 @@
 
 ---
 
-## 5. Lược đồ Cơ sở dữ liệu PostgreSQL 16 (4 bảng — `backend/db/init.sql`)
-1. `users` (`id`, `full_name`, `email`, `password_hash`, `role`, `created_at`)
-2. `syllabus_weeks` (`id`, `week_number`, `title`, `description`, `slide_url`, `updated_at`)
-3. `assignments` (`id`, `week_id`, `title`, `description`, `due_date`, `status`, `created_at`)
-4. `submissions` (`id`, `assignment_id`, `student_id`, `submission_url`, `file_key`, `note`, `status`, `submitted_at`, `UNIQUE(assignment_id, student_id)`)
+## 5. Lược đồ Cơ sở dữ liệu PostgreSQL 16 (5 bảng — `backend/db/init.sql`)
+1. `courses` (`id`, `code`, `title`, `category`, `description`, `created_at`)
+2. `users` (`id`, `full_name`, `email`, `password_hash`, `role`, `created_at`)
+3. `syllabus_weeks` (`id`, `course_id`, `week_number`, `title`, `description`, `slide_url`, `updated_at`, `UNIQUE(course_id, week_number)`)
+4. `assignments` (`id`, `week_id`, `title`, `description`, `due_date`, `status`, `created_at`)
+5. `submissions` (`id`, `assignment_id`, `student_id`, `submission_url`, `file_key`, `note`, `status`, `submitted_at`, `UNIQUE(assignment_id, student_id)`)

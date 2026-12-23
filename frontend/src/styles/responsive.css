@@ -22,6 +22,7 @@
   .profile-text small { line-height: 1.35; }
   .identity { gap: 6px; }
   .identity > svg { margin: 0; }
+  .course-switcher { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard { grid-template-columns: minmax(0, 1fr) 306px; }
   .stats { gap: 13px; }
   .totals { gap: 10px; }
@@ -125,6 +126,12 @@
     mask-image: linear-gradient(to right, transparent, black 32%), linear-gradient(transparent, black 18%);
   }
   .hero-copy { padding: 21px 19px 87px; }
+  .course-switcher { gap: 10px; margin-bottom: 16px; }
+  .course-pill { padding: 11px 12px; gap: 9px; border-radius: 14px; }
+  .course-pill .tile { width: 34px; height: 34px; border-radius: 10px; }
+  .course-pill-text strong { font-size: 12.5px; }
+  .course-pill-text small { font-size: 10.5px; }
+  .hero-desc { font-size: 12.5px; margin-bottom: 10px; }
   .eyebrow { font-size: 10px; gap: 6px; }
   .eyebrow svg { width: 16px; }
   .hero h1 { font-size: clamp(24px, 7.3vw, 32px); margin: 6px 0 10px; }
@@ -185,6 +192,7 @@
   .actions { flex-direction: column; }
   .bar nav a { font-size: 11px; }
   .section-heading { gap: 5px; }
+  .course-switcher { grid-template-columns: 1fr; }
   .panel h2 { font-size: 16px; }
   .task-row .tile { display: none; }
   .course-row.task-row, .dialog-body .course-row.task-row { grid-template-columns: 0 1fr auto; gap: 6px 0; }

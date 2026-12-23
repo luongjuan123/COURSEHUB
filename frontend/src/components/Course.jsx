@@ -4,14 +4,49 @@ import { Empty, SearchBox } from './Shared';
 import { formatDate, isClosed, matches, pad, safeUrl, titleOf } from '../course';
 import banner from '../assets/cloud-course.webp';
 
-function Hero({ weeks, assignments, materials, current, instructor, open }) {
+const courseIcons = ['cloud', 'code', 'shield', 'chart'];
+
+export function CourseSwitcher({ courses, activeCourse, instructor, selectCourse }) {
+  return (
+    <section className="course-switcher" aria-label="Danh sách môn học">
+      {courses.map((item, index) => {
+        const active = item.id === activeCourse?.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={'course-pill' + (active ? ' active' : '')}
+            aria-pressed={active}
+            onClick={() => selectCourse(item.id)}
+          >
+            <span className={'tile tone-' + (index % 5)}>
+              <Icon name={courseIcons[index % courseIcons.length]} size={21} />
+            </span>
+            <span className="course-pill-text">
+              <span className="kicker">{item.code}</span>
+              <strong>{item.title}</strong>
+              <small>
+                {item.week_count} tuần · {instructor
+                  ? `${item.assignment_count} bài tập`
+                  : `${item.submitted_count}/${item.assignment_count} đã nộp`}
+              </small>
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+function Hero({ activeCourse, weeks, assignments, materials, current, instructor, open }) {
   const resume = !instructor && current;
   return (
     <section className="hero">
       <img src={banner} fetchPriority="high" alt="" />
       <div className="hero-copy">
-        <div className="eyebrow"><Icon name="cap" size={19} />Cloud Computing</div>
-        <h1>Điện toán đám mây</h1>
+        <div className="eyebrow"><Icon name="cap" size={19} />{activeCourse?.category || 'CourseHub'}</div>
+        <h1>{activeCourse?.title || 'Điện toán đám mây'}</h1>
+        {activeCourse?.description && <p className="hero-desc">{activeCourse.description}</p>}
         <div className="metadata">
           <span><Icon name="calendar" size={17} />{weeks.length} tuần học</span>
           <span><Icon name="task" size={17} />{assignments.length} bài tập</span>
@@ -175,7 +210,7 @@ export function Material({ week, open }) {
 }
 
 export function Catalog({ page, filter, model }) {
-  const { instructor, weeks, assignments, materials, open } = model;
+  const { activeCourse, instructor, weeks, assignments, materials, open } = model;
   const [query, setQuery] = useState('');
   const tasks = page === 'tasks';
   const docs = page === 'materials';
@@ -194,7 +229,7 @@ export function Catalog({ page, filter, model }) {
     <section className="catalog">
       <div className="section-heading">
         <div>
-          <div className="eyebrow"><Icon name="cap" size={18} />Điện toán đám mây</div>
+          <div className="eyebrow"><Icon name="cap" size={18} />{activeCourse?.title || 'CourseHub'}</div>
           <h1>{tasks ? 'Bài tập' : docs ? 'Tài liệu học tập' : 'Lịch học'}</h1>
         </div>
         {instructor && !docs && (

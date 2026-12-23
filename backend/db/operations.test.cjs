@@ -107,8 +107,9 @@ test('Real PostgreSQL 16 initialize, snapshot backup and isolated restore', asyn
     await pool.query('CREATE ROLE coursehub_app NOLOGIN NOCREATEDB');
     await initialize(connectionString, password, 'coursehub_app');
     const before = await fingerprints(pool);
-    assert.equal(before.syllabus_weeks.rows, 10);
-    assert.equal(before.assignments.rows, 6);
+    assert.equal(before.courses.rows, 4);
+    assert.equal(before.syllabus_weeks.rows, 40);
+    assert.equal(before.assignments.rows, 18);
     assert.equal(before.users.rows, 2);
     assert.equal(before.submissions.rows, 2);
     await initialize(connectionString, randomBytes(24).toString('hex'), 'coursehub_app');
@@ -120,7 +121,7 @@ test('Real PostgreSQL 16 initialize, snapshot backup and isolated restore', asyn
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE coursehub_app');
-      for (const table of ['users', 'syllabus_weeks', 'assignments', 'submissions']) {
+      for (const table of ['courses', 'users', 'syllabus_weeks', 'assignments', 'submissions']) {
         await client.query(`SELECT COUNT(*) FROM ${table}`);
       }
       const { rows: [created] } = await client.query(

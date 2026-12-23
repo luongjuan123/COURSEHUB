@@ -13,14 +13,27 @@ BEGIN
   IF current_setting('server_version_num')::INTEGER / 10000 <> 16 THEN
     RAISE EXCEPTION 'PostgreSQL 16 is required';
   END IF;
-  IF (SELECT COUNT(*) FROM syllabus_weeks) <> 10 THEN
-    RAISE EXCEPTION 'Expected 10 seeded weeks';
+  IF (SELECT COUNT(*) FROM courses) <> 4 THEN
+    RAISE EXCEPTION 'Expected 4 seeded courses';
   END IF;
-  IF (SELECT COUNT(*) FROM assignments) <> 6 THEN
-    RAISE EXCEPTION 'Expected 6 seeded assignments';
+  IF (SELECT COUNT(*) FROM syllabus_weeks) <> 40 THEN
+    RAISE EXCEPTION 'Expected 40 seeded weeks';
+  END IF;
+  IF (SELECT COUNT(*) FROM assignments) <> 18 THEN
+    RAISE EXCEPTION 'Expected 18 seeded assignments';
+  END IF;
+  IF (SELECT COUNT(*) FROM syllabus_weeks WHERE course_id = 1) <> 10 THEN
+    RAISE EXCEPTION 'Expected 10 seeded weeks for CLOUD-301';
+  END IF;
+  IF (
+    SELECT COUNT(*) FROM assignments a
+    JOIN syllabus_weeks sw ON sw.id = a.week_id
+    WHERE sw.course_id = 1
+  ) <> 6 THEN
+    RAISE EXCEPTION 'Expected 6 seeded assignments for CLOUD-301';
   END IF;
 
-  SELECT id INTO first_week_id FROM syllabus_weeks WHERE week_number = 1;
+  SELECT id INTO first_week_id FROM syllabus_weeks WHERE course_id = 1 AND week_number = 1;
   INSERT INTO users (full_name, email, password_hash, role)
   VALUES ('Constraint fixture', 'constraint-fixture@example.invalid', 'not-a-login-hash', 'STUDENT')
   RETURNING id INTO test_user_id;
@@ -38,7 +51,7 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   BEGIN
-    INSERT INTO syllabus_weeks (week_number, title) VALUES (11, 'Invalid week');
+    INSERT INTO syllabus_weeks (course_id, week_number, title) VALUES (1, 11, 'Invalid week');
     RAISE EXCEPTION 'Week outside 1-10 was accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;

@@ -75,14 +75,20 @@ function rows(data, key) {
   return list;
 }
 
-export async function fetchCourse(session, signal) {
+export async function fetchCourses(session, signal) {
+  const data = await request('/api/v1/courses', { signal, token: session.access_token });
+  return rows(data, 'courses');
+}
+
+export async function fetchCourse(session, courseId = 1, signal) {
   const options = { signal, token: session.access_token };
   const student = session.user.role === 'STUDENT';
+  const query = 'course_id=' + encodeURIComponent(courseId);
   // Filter on the server to distinguish submission state from OPEN/CLOSED.
   const [syllabus, first, completed] = await Promise.all([
-    request('/api/v1/syllabus', options),
-    request('/api/v1/assignments' + (student ? '?status=pending' : ''), options),
-    student ? request('/api/v1/assignments?status=completed', options) : [],
+    request('/api/v1/syllabus?' + query, options),
+    request('/api/v1/assignments?' + query + (student ? '&status=pending' : ''), options),
+    student ? request('/api/v1/assignments?' + query + '&status=completed', options) : [],
   ]);
   const weeks = rows(syllabus, 'weeks').slice().sort((a, b) => a.week_number - b.week_number);
   const assignments = new Map();

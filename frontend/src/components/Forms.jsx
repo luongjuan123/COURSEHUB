@@ -75,7 +75,10 @@ export function Editor({ weekMode, item, model, save, ...form }) {
     if (!title || (!weekMode && !description)) throw new Error('Vui lòng điền đầy đủ thông tin bắt buộc.');
     const data = { title, description };
     if (weekMode) {
-      if (!item) data.week_number = Number(values.week_number);
+      if (!item) {
+        data.course_id = model.activeCourse?.id || 1;
+        data.week_number = Number(values.week_number);
+      }
       data.slide_url = values.slide_url.trim() || null;
       if (data.slide_url && !safeUrl(data.slide_url)) throw new Error('Liên kết slide phải bắt đầu bằng http:// hoặc https://.');
     } else {

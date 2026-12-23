@@ -269,22 +269,106 @@ test('HTTP API endpoints follow docs/api-contract.md', async (t) => {
     assert.equal(res.status, 403);
   });
 
-  await t.test('GET /api/v1/assignments validates ?status and returns pending/completed shapes', async () => {
+  await t.test('GET /api/v1/courses requires auth and returns course counts', async () => {
+    let res = await fetch(`${baseUrl}/api/v1/courses`);
+    assert.equal(res.status, 401);
+
+    db.pool.query = async () => ({
+      rows: [
+        {
+          id: 1,
+          code: 'CLOUD-301',
+          title: 'Điện toán đám mây',
+          category: 'Cloud Computing',
+          description: 'Cloud course',
+          created_at: new Date().toISOString(),
+          week_count: 10,
+          assignment_count: 6,
+          submitted_count: 2,
+        },
+        {
+          id: 2,
+          code: 'WEB-302',
+          title: 'Lập trình Web nâng cao',
+          category: 'Modern Web Engineering',
+          description: 'Web course',
+          created_at: new Date().toISOString(),
+          week_count: 10,
+          assignment_count: 4,
+          submitted_count: 0,
+        },
+      ],
+      rowCount: 2,
+    });
+
+    res = await fetch(`${baseUrl}/api/v1/courses`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.courses.length, 2);
+    assert.equal(body.courses[0].code, 'CLOUD-301');
+    assert.equal(body.courses[1].week_count, 10);
+  });
+
+  await t.test('GET /api/v1/syllabus filters by course_id and rejects invalid values', async () => {
+    let res = await fetch(`${baseUrl}/api/v1/syllabus?course_id=abc`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(res.status, 400);
+
+    const capturedParams = [];
+    db.pool.query = async (sql, params) => {
+      capturedParams.push({ sql, params });
+      if (sql.includes('FROM syllabus_weeks')) {
+        return {
+          rows: [
+            {
+              id: 11,
+              course_id: 2,
+              week_number: 1,
+              title: 'Tuần 1: Kiến trúc Web hiện đại',
+              description: 'Desc',
+              slide_url: null,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    };
+
+    res = await fetch(`${baseUrl}/api/v1/syllabus?course_id=2`, {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.weeks.length, 1);
+    assert.equal(body.weeks[0].course_id, 2);
+    assert.deepEqual(capturedParams[0].params, [2]);
+    assert.deepEqual(capturedParams[1].params, [2, 2]);
+  });
+
+  await t.test('GET /api/v1/assignments validates ?status and filters by course_id', async () => {
     let res = await fetch(`${baseUrl}/api/v1/assignments?status=invalid`, {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
     assert.equal(res.status, 400);
 
     let capturedSql = '';
-    db.pool.query = async (sql) => {
+    let capturedParams = null;
+    db.pool.query = async (sql, params) => {
       capturedSql = sql;
+      capturedParams = params;
       return {
         rows: [
           {
             id: 1,
-            week_id: 1,
+            week_id: 11,
+            course_id: 2,
             week_number: 1,
-            title: 'Lab 01',
+            title: 'Web Lab 01',
             description: 'Desc',
             due_date: futureIso(),
             status: 'OPEN',
@@ -301,13 +385,15 @@ test('HTTP API endpoints follow docs/api-contract.md', async (t) => {
       };
     };
 
-    res = await fetch(`${baseUrl}/api/v1/assignments?status=completed`, {
+    res = await fetch(`${baseUrl}/api/v1/assignments?course_id=2&status=pending`, {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
     assert.equal(res.status, 200);
-    assert.match(capturedSql, /s\.status = 'SUBMITTED'/);
+    assert.match(capturedSql, /sw\.course_id = \$2/);
+    assert.match(capturedSql, /s\.status <> 'SUBMITTED'/);
+    assert.deepEqual(capturedParams, [2, 2]);
     const body = await res.json();
-    assert.equal(body.assignments[0].submitted, true);
+    assert.equal(body.assignments[0].course_id, 2);
     assert.equal(body.assignments[0].submission.id, 99);
   });
 

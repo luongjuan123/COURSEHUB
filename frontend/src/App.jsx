@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { fetchCourse, mutate, readSession, saveSession } from './api/client';
+import { fetchCourse, fetchCourses, mutate, readSession, saveSession } from './api/client';
 import { isClosed, readStored, safeUrl, titleOf } from './course';
 import { Header, Footer, Dialog, Empty } from './components/Shared';
-import { Catalog, Dashboard, Deadlines, Finder } from './components/Course';
+import { Catalog, CourseSwitcher, Dashboard, Deadlines, Finder } from './components/Course';
 import { Auth, Editor, Form, Submission } from './components/Forms';
 import { TaskDetails, WeekDetails } from './components/Details';
 import Icon from './components/Icon';
@@ -134,6 +134,8 @@ function useNavigation() {
 export default function App() {
   const [session, setSession] = useState(readSession);
   const [authView, setAuthView] = useState({ mode: 'login', message: null });
+  const [courses, setCourses] = useState([]);
+  const [courseId, setCourseId] = useState(() => Number(readStored(sessionStorage, 'coursehub.courseId', 1)) || 1);
   const [course, setCourse] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -144,6 +146,8 @@ export default function App() {
   const { page, filter } = useNavigation();
 
   const instructor = session?.user.role === 'INSTRUCTOR';
+  const activeCourse = courses.find(c => c.id === courseId) || courses[0] || null;
+  const effectiveCourseId = activeCourse?.id ?? courseId;
   const [progress, setProgress] = useState(() => readStored(localStorage, 'coursehub.progress', {}));
   const done = session ? (progress[session.user.id] ?? []) : [];
   const weeks = course?.weeks || [];
@@ -157,10 +161,28 @@ export default function App() {
     if (type === 'alerts') setSeen(alertKey);
     setView({ type, item });
   }
-  const model = { weeks, current, done, assignments, upcoming, materials, instructor, open };
+
+  function selectCourse(nextId) {
+    if (nextId === effectiveCourseId) return;
+    setCourseId(nextId);
+    try {
+      sessionStorage.setItem('coursehub.courseId', JSON.stringify(nextId));
+    } catch {
+      // Ignore storage errors when persisting selected course.
+    }
+    setCourse(null);
+    setSeen('');
+    setView(null);
+  }
+
+  const model = {
+    courses, activeCourse, selectCourse,
+    weeks, current, done, assignments, upcoming, materials, instructor, open,
+  };
 
   const logout = useCallback((message) => {
     saveSession(null);
+    setCourses([]);
     setCourse(null);
     setSession(null);
     setLoadError('');
@@ -172,8 +194,30 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     const controller = new AbortController();
+    fetchCourses(session, controller.signal).then(list => {
+      if (controller.signal.aborted) return;
+      setCourses(list);
+      if (list.length > 0 && !list.some(c => c.id === courseId)) {
+        setCourseId(list[0].id);
+        try {
+          sessionStorage.setItem('coursehub.courseId', JSON.stringify(list[0].id));
+        } catch {
+          // Ignore storage errors.
+        }
+      }
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      if (error.status === 401) logout(error.message);
+      else setLoadError(error.message);
+    });
+    return () => controller.abort();
+  }, [session, refresh, courseId, logout]);
+
+  useEffect(() => {
+    if (!session) return;
+    const controller = new AbortController();
     setLoadError('');
-    fetchCourse(session, controller.signal).then(data => {
+    fetchCourse(session, effectiveCourseId, controller.signal).then(data => {
       if (!controller.signal.aborted) setCourse(data);
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -181,7 +225,7 @@ export default function App() {
       else setLoadError(error.message);
     });
     return () => controller.abort();
-  }, [session, refresh, logout]);
+  }, [session, effectiveCourseId, refresh, logout]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000);
@@ -252,16 +296,23 @@ export default function App() {
       <main className="wrap">
         {!session ? (
           <AuthScreen authView={authView} setAuthView={setAuthView} login={login} />
-        ) : loadError ? (
-          <section className="panel">
-            <Empty icon="info">
-              <p role="alert">{loadError}</p>
-              <button className="secondary" onClick={() => setRefresh(value => value + 1)}>Thử lại</button>
-            </Empty>
-          </section>
-        ) : !course ? <div role="status" className="loading">Đang tải học phần…</div>
-          : page === 'home' ? <Dashboard model={model} />
-            : <Catalog key={page} page={page} filter={instructor ? 'all' : filter} model={model} />}
+        ) : (
+          <>
+            {courses.length > 0 && (
+              <CourseSwitcher courses={courses} activeCourse={activeCourse} instructor={instructor} selectCourse={selectCourse} />
+            )}
+            {loadError ? (
+              <section className="panel">
+                <Empty icon="info">
+                  <p role="alert">{loadError}</p>
+                  <button className="secondary" onClick={() => setRefresh(value => value + 1)}>Thử lại</button>
+                </Empty>
+              </section>
+            ) : !course ? <div role="status" className="loading">Đang tải học phần…</div>
+              : page === 'home' ? <Dashboard model={model} />
+                : <Catalog key={page + '-' + effectiveCourseId} page={page} filter={instructor ? 'all' : filter} model={model} />}
+          </>
+        )}
       </main>
       <Footer />
       {session && view && <CourseDialog key={view.type} view={view} model={model} close={() => setView(null)}

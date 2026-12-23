@@ -89,7 +89,7 @@ echo "Schema, seeds, demo accounts, static frontend, API routing and non-root ch
 snapshot_database() {
   local database=$1
   local table
-  for table in users syllabus_weeks assignments submissions; do
+  for table in courses users syllabus_weeks assignments submissions; do
     docker exec "$db_container" psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$database" -Atc \
       "SELECT '$table', COUNT(*), md5(COALESCE(jsonb_agg(to_jsonb(t) ORDER BY id)::text, '[]')) FROM $table t;"
   done

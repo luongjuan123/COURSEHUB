@@ -18,18 +18,18 @@ test('PostgreSQL schema, repeatable seeds and demo account safety', async (t) =>
 
   await t.test('SQL seed preserves edits and fills missing samples beside user data', async () => {
     const { rows: before } = await pool.query('SELECT id, due_date FROM assignments ORDER BY id');
-    assert.equal(before.length, 6);
+    assert.equal(before.length, 18);
     await pool.query(seed);
     const { rows: repeated } = await pool.query('SELECT id, due_date FROM assignments ORDER BY id');
     assert.deepEqual(repeated, before);
-    const { rows: [week] } = await pool.query('SELECT id FROM syllabus_weeks WHERE week_number = 10');
+    const { rows: [week] } = await pool.query('SELECT id FROM syllabus_weeks WHERE course_id = 1 AND week_number = 10');
     const { rows: [custom] } = await pool.query(
       `INSERT INTO assignments (week_id, title, description, due_date)
        VALUES ($1, 'User-created fixture', 'Keep this data', NOW()) RETURNING id`, [week.id]
     );
     await pool.query('DELETE FROM assignments WHERE id = $1', [before[5].id]);
     await pool.query(seed);
-    assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM assignments')).rows[0].count, 7);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM assignments')).rows[0].count, 19);
     assert.equal((await pool.query('SELECT title FROM assignments WHERE id = $1', [custom.id])).rows[0].title, 'User-created fixture');
     await pool.query('DELETE FROM assignments WHERE id = $1', [custom.id]);
   });
@@ -48,7 +48,17 @@ test('PostgreSQL schema, repeatable seeds and demo account safety', async (t) =>
        LEFT JOIN submissions s ON s.assignment_id = a.id
          AND s.student_id = (SELECT id FROM users WHERE role = 'STUDENT')`
     );
-    assert.deepEqual(counts, { completed: 2, pending: 4 });
+    assert.deepEqual(counts, { completed: 2, pending: 16 });
+    const { rows: [cloudCounts] } = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE s.status = 'SUBMITTED')::int AS completed,
+              COUNT(*) FILTER (WHERE s.id IS NULL)::int AS pending
+       FROM assignments a
+       JOIN syllabus_weeks sw ON sw.id = a.week_id
+       LEFT JOIN submissions s ON s.assignment_id = a.id
+         AND s.student_id = (SELECT id FROM users WHERE role = 'STUDENT')
+       WHERE sw.course_id = 1`
+    );
+    assert.deepEqual(cloudCounts, { completed: 2, pending: 4 });
   });
 
   await t.test('rerunning demo seed preserves changed names, passwords and submissions', async () => {

@@ -13,6 +13,11 @@ const {
 const router = express.Router();
 const ALLOWED_ASSIGNMENT_STATUS = new Set(['OPEN', 'CLOSED']);
 
+function parseCourseId(value) {
+  if (value === undefined || value === null || value === '') return 1;
+  return parsePositiveInt(value, 'course_id');
+}
+
 function parseAssignmentStatus(value) {
   if (typeof value !== 'string') {
     throw new AppError(400, 'INVALID_STATUS', 'status must be OPEN or CLOSED');
@@ -24,11 +29,12 @@ function parseAssignmentStatus(value) {
   return normalized;
 }
 
-// GET /api/v1/assignments?status=pending|completed — List assignments with student submission status
+// GET /api/v1/assignments?course_id=1&status=pending|completed — List assignments with student submission status
 router.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
+    const courseId = parseCourseId(req.query.course_id);
     const rawFilter = req.query.status;
     let filter = null;
     if (rawFilter !== undefined && rawFilter !== '') {
@@ -43,8 +49,8 @@ router.get(
     }
 
     if (req.user.role === 'STUDENT') {
-      const conditions = [];
-      const params = [req.user.id];
+      const conditions = ['sw.course_id = $2'];
+      const params = [req.user.id, courseId];
 
       if (filter === 'pending') {
         conditions.push("(s.id IS NULL OR s.status <> 'SUBMITTED')");
@@ -52,10 +58,10 @@ router.get(
         conditions.push("s.status = 'SUBMITTED'");
       }
 
-      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+      const whereClause = `WHERE ${conditions.join(' AND ')}`;
       const { rows } = await query(
         `SELECT
-           a.id, a.week_id, sw.week_number, a.title, a.description, a.due_date, a.status, a.created_at,
+           a.id, a.week_id, sw.course_id, sw.week_number, a.title, a.description, a.due_date, a.status, a.created_at,
            s.id AS submission_id, s.submission_url, s.file_key, s.note,
            s.status AS submission_status, s.submitted_at
          FROM assignments a
@@ -70,6 +76,7 @@ router.get(
       const assignments = rows.map((row) => ({
         id: row.id,
         week_id: row.week_id,
+        course_id: row.course_id,
         week_number: row.week_number,
         title: row.title,
         description: row.description,
@@ -97,13 +104,15 @@ router.get(
     // INSTRUCTOR view: return all assignments with total submitted count
     const { rows } = await query(
       `SELECT
-         a.id, a.week_id, sw.week_number, a.title, a.description, a.due_date, a.status, a.created_at,
+         a.id, a.week_id, sw.course_id, sw.week_number, a.title, a.description, a.due_date, a.status, a.created_at,
          COUNT(s.id) FILTER (WHERE s.status = 'SUBMITTED')::int AS submission_count
        FROM assignments a
        JOIN syllabus_weeks sw ON sw.id = a.week_id
        LEFT JOIN submissions s ON s.assignment_id = a.id
-       GROUP BY a.id, sw.week_number
-       ORDER BY a.due_date ASC, a.id ASC`
+       WHERE sw.course_id = $1
+       GROUP BY a.id, sw.course_id, sw.week_number
+       ORDER BY a.due_date ASC, a.id ASC`,
+      [courseId]
     );
 
     const assignments = rows.map((row) => ({

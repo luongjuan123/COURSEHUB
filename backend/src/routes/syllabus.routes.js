@@ -12,6 +12,11 @@ const {
 
 const router = express.Router();
 
+function parseCourseId(value) {
+  if (value === undefined || value === null || value === '') return 1;
+  return parsePositiveInt(value, 'course_id');
+}
+
 function parseWeekNumber(value) {
   const num = parsePositiveInt(value, 'week_number');
   if (num < 1 || num > 10) {
@@ -33,17 +38,20 @@ function parseSlideUrl(value) {
   return trimmed;
 }
 
-// GET /api/v1/syllabus — List 10 weeks with attached assignments (Logged-in)
+// GET /api/v1/syllabus?course_id=1 — List 10 weeks with attached assignments (Logged-in)
 router.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
+    const courseId = parseCourseId(req.query.course_id);
     const isStudent = req.user.role === 'STUDENT';
     const [weeksResult, assignmentsResult] = await Promise.all([
       query(
-        `SELECT id, week_number, title, description, slide_url, updated_at
+        `SELECT id, course_id, week_number, title, description, slide_url, updated_at
          FROM syllabus_weeks
-         ORDER BY week_number ASC`
+         WHERE course_id = $1
+         ORDER BY week_number ASC`,
+        [courseId]
       ),
       isStudent
         ? query(
@@ -52,19 +60,24 @@ router.get(
                s.id AS submission_id, s.submission_url, s.file_key, s.note,
                s.status AS submission_status, s.submitted_at
              FROM assignments a
+             JOIN syllabus_weeks sw ON sw.id = a.week_id
              LEFT JOIN submissions s
                ON s.assignment_id = a.id AND s.student_id = $1
+             WHERE sw.course_id = $2
              ORDER BY a.due_date ASC, a.id ASC`,
-            [req.user.id]
+            [req.user.id, courseId]
           )
         : query(
             `SELECT
                a.id, a.week_id, a.title, a.description, a.due_date, a.status, a.created_at,
                COUNT(s.id) FILTER (WHERE s.status = 'SUBMITTED')::int AS submission_count
              FROM assignments a
+             JOIN syllabus_weeks sw ON sw.id = a.week_id
              LEFT JOIN submissions s ON s.assignment_id = a.id
+             WHERE sw.course_id = $1
              GROUP BY a.id
-             ORDER BY a.due_date ASC, a.id ASC`
+             ORDER BY a.due_date ASC, a.id ASC`,
+            [courseId]
           ),
     ]);
 
@@ -120,6 +133,7 @@ router.post(
   requireAuth,
   requireRole('INSTRUCTOR'),
   asyncHandler(async (req, res) => {
+    const courseId = parseCourseId(req.body?.course_id);
     const weekNumber = parseWeekNumber(req.body?.week_number);
     const title = parseTrimmedString(req.body?.title, 'title', {
       required: true,
@@ -131,13 +145,18 @@ router.post(
     });
     const slideUrl = parseSlideUrl(req.body?.slide_url);
 
+    const courseCheck = await query('SELECT id FROM courses WHERE id = $1', [courseId]);
+    if (courseCheck.rowCount === 0) {
+      throw new AppError(400, 'COURSE_NOT_FOUND', 'Referenced course does not exist');
+    }
+
     let result;
     try {
       result = await query(
-        `INSERT INTO syllabus_weeks (week_number, title, description, slide_url)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, week_number, title, description, slide_url, updated_at`,
-        [weekNumber, title, description, slideUrl]
+        `INSERT INTO syllabus_weeks (course_id, week_number, title, description, slide_url)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, course_id, week_number, title, description, slide_url, updated_at`,
+        [courseId, weekNumber, title, description, slideUrl]
       );
     } catch (err) {
       if (err.code === '23505') {
@@ -200,7 +219,7 @@ router.put(
         `UPDATE syllabus_weeks
          SET ${updates.join(', ')}
          WHERE id = $${values.length}
-         RETURNING id, week_number, title, description, slide_url, updated_at`,
+         RETURNING id, course_id, week_number, title, description, slide_url, updated_at`,
         values
       );
     } catch (err) {

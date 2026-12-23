@@ -9,7 +9,7 @@ const { pipeline } = require('node:stream/promises');
 const { Pool } = require('pg');
 const { seedDemo } = require('./seed-demo.cjs');
 
-const TABLES = ['users', 'syllabus_weeks', 'assignments', 'submissions'];
+const TABLES = ['courses', 'users', 'syllabus_weeks', 'assignments', 'submissions'];
 
 function connectionUrl(connectionString) {
   // PostgreSQL accepts an empty URI host for Unix sockets; WHATWG URL does not.
