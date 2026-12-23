@@ -1,21 +1,58 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchCourse, mutate, readSession, saveSession } from './api/client';
 import { isClosed, readStored, safeUrl, titleOf } from './course';
-import { previewCourse, updatePreview } from './demo';
 import { Header, Footer, Dialog, Empty } from './components/Shared';
 import { Catalog, Dashboard, Deadlines, Finder } from './components/Course';
 import { Auth, Editor, Form, Submission } from './components/Forms';
 import { TaskDetails, WeekDetails } from './components/Details';
 import Icon from './components/Icon';
 
-const PREVIEW_KEY = 'coursehub.preview.v1';
 const titles = {
-  search: 'Tìm kiếm', alerts: 'Hạn nộp sắp tới', login: 'Đăng nhập', register: 'Đăng ký sinh viên',
+  search: 'Tìm kiếm', alerts: 'Hạn nộp sắp tới',
   task: 'Chi tiết bài tập', deleteWeek: 'Xóa tuần học?', deleteTask: 'Xóa bài tập?',
   deleteSubmission: 'Xóa bài nộp?', lesson: 'Tài liệu học tập',
 };
 
-function CourseDialog({ view: { type, item }, model, close, login, toggle, save }) {
+function AuthScreen({ authView, setAuthView, login }) {
+  const [busy, setBusy] = useState(false);
+  const register = authView.mode === 'register';
+  const switchMode = (mode) => setAuthView({ mode, message: null });
+
+  return (
+    <section className="auth-screen">
+      <div className="panel auth-card">
+        <div className="auth-heading">
+          <div className="eyebrow"><Icon name="cap" size={18} />Cloud Computing</div>
+          <h1>{register ? 'Đăng ký sinh viên' : 'Đăng nhập CourseHub'}</h1>
+          <p className="auth-subtitle">
+            {register
+              ? 'Tạo tài khoản sinh viên để theo dõi lịch học và nộp bài tập.'
+              : 'Vui lòng đăng nhập để truy cập lịch học, bài tập và tài liệu học phần.'}
+          </p>
+        </div>
+        <div className="filters auth-tabs" role="group" aria-label="Chọn hình thức truy cập">
+          <button type="button" disabled={busy} aria-pressed={!register} onClick={() => switchMode('login')}>
+            Đăng nhập
+          </button>
+          <button type="button" disabled={busy} aria-pressed={register} onClick={() => switchMode('register')}>
+            Đăng ký sinh viên
+          </button>
+        </div>
+        <Auth
+          key={authView.mode}
+          busy={busy}
+          setBusy={setBusy}
+          register={register}
+          open={(mode, message = null) => setAuthView({ mode, message })}
+          login={login}
+          message={authView.message}
+        />
+      </div>
+    </section>
+  );
+}
+
+function CourseDialog({ view: { type, item }, model, close, toggle, save }) {
   const [busy, setBusy] = useState(false);
   const form = { busy, setBusy };
   const { open } = model;
@@ -27,10 +64,6 @@ function CourseDialog({ view: { type, item }, model, close, login, toggle, save 
       break;
     case 'alerts':
       content = <Deadlines upcoming={model.upcoming} open={open} />;
-      break;
-    case 'login':
-    case 'register':
-      content = <Auth {...form} register={type === 'register'} open={open} login={login} message={item} />;
       break;
     case 'week':
       title = 'Tuần ' + item.week_number;
@@ -100,8 +133,7 @@ function useNavigation() {
 
 export default function App() {
   const [session, setSession] = useState(readSession);
-  const [teacherPreview, setTeacherPreview] = useState(() => readStored(sessionStorage, 'coursehub.teacherPreview', false));
-  const [preview, setPreview] = useState(() => readStored(sessionStorage, PREVIEW_KEY, null) || previewCourse());
+  const [authView, setAuthView] = useState({ mode: 'login', message: null });
   const [course, setCourse] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -111,15 +143,12 @@ export default function App() {
   const [seen, setSeen] = useState('');
   const { page, filter } = useNavigation();
 
-  const demo = !session;
-  const instructor = demo ? teacherPreview : session.user.role === 'INSTRUCTOR';
+  const instructor = session?.user.role === 'INSTRUCTOR';
   const [progress, setProgress] = useState(() => readStored(localStorage, 'coursehub.progress', {}));
-  const [demoDone, setDemoDone] = useState(() => readStored(sessionStorage, 'coursehub.demoDone', [1, 2, 3]));
-  const done = demo ? demoDone : progress[session.user.id] ?? [];
-  const active = demo ? preview : course;
-  const weeks = active?.weeks || [];
+  const done = session ? (progress[session.user.id] ?? []) : [];
+  const weeks = course?.weeks || [];
   const current = weeks.find(w => !done.includes(w.id));
-  const assignments = [...(active?.assignments ?? [])].sort((a, b) => Date.parse(a.due_date) - Date.parse(b.due_date));
+  const assignments = [...(course?.assignments ?? [])].sort((a, b) => Date.parse(a.due_date) - Date.parse(b.due_date));
   const upcoming = assignments.filter(a => (instructor || !a.submitted) && !isClosed(a, now));
   const alertKey = upcoming.map(task => task.id + task.due_date).join();
   const materials = weeks.filter(week => week.lesson || safeUrl(week.slide_url));
@@ -128,16 +157,15 @@ export default function App() {
     if (type === 'alerts') setSeen(alertKey);
     setView({ type, item });
   }
-  const model = { weeks, current, done, assignments, upcoming, materials, demo, instructor, open };
+  const model = { weeks, current, done, assignments, upcoming, materials, instructor, open };
 
   const logout = useCallback((message) => {
     saveSession(null);
     setCourse(null);
     setSession(null);
-    setTeacherPreview(false);
-    sessionStorage.removeItem('coursehub.teacherPreview');
     setLoadError('');
-    setView({ type: 'login', item: { message } });
+    setView(null);
+    setAuthView({ mode: 'login', message: message ? { message } : null });
     location.hash = 'home';
   }, []);
 
@@ -170,16 +198,17 @@ export default function App() {
     function shortcut(event) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (!view) setView({ type: 'search' });
+        if (session && !view) setView({ type: 'search' });
       }
     }
     document.addEventListener('keydown', shortcut);
     return () => document.removeEventListener('keydown', shortcut);
-  }, [view]);
+  }, [session, view]);
 
   function login(next) {
     saveSession(next);
     setSession(next);
+    setAuthView({ mode: 'login', message: null });
     setView(null);
     setSeen('');
     location.hash = 'home';
@@ -190,14 +219,9 @@ export default function App() {
     const next = marked ? done.filter(n => n !== id) : [...done, id];
     setView(null);
     try {
-      if (demo) {
-        setDemoDone(next);
-        sessionStorage.setItem('coursehub.demoDone', JSON.stringify(next));
-      } else {
-        const result = { ...progress, [session.user.id]: next };
-        setProgress(result);
-        localStorage.setItem('coursehub.progress', JSON.stringify(result));
-      }
+      const result = { ...progress, [session.user.id]: next };
+      setProgress(result);
+      localStorage.setItem('coursehub.progress', JSON.stringify(result));
       setToast(marked ? 'Đã bỏ đánh dấu hoàn thành' : 'Đã hoàn thành tuần học');
     } catch {
       setToast('Trình duyệt không cho phép lưu tiến độ sau khi tải lại.');
@@ -205,55 +229,43 @@ export default function App() {
   }
 
   async function save(resource, method, id, data) {
-    if (demo) {
-      const result = updatePreview(preview, resource, method, id, data);
-      sessionStorage.setItem(PREVIEW_KEY, JSON.stringify(result));
-      setPreview(result);
-    } else {
-      try {
-        await mutate(session, resource, method, id, data);
-      } catch (error) {
-        if (error.status === 401) return logout(error.message);
-        throw error;
-      }
-      setCourse(null);
-      setRefresh(value => value + 1);
+    try {
+      await mutate(session, resource, method, id, data);
+    } catch (error) {
+      if (error.status === 401) return logout(error.message);
+      throw error;
     }
+    setCourse(null);
+    setRefresh(value => value + 1);
     setView(null);
     const action = method === 'DELETE' ? 'Đã xóa' : method === 'PUT' ? 'Đã cập nhật' : 'Đã thêm';
     const message = resource === 'submissions'
       ? method === 'POST' ? 'Đã nộp bài' : action + ' bài nộp'
       : action + (resource === 'syllabus' ? ' tuần học' : ' bài tập');
-    setToast(message + (demo ? ' · Demo' : ''));
-  }
-
-  function switchRole() {
-    setTeacherPreview(!teacherPreview);
-    sessionStorage.setItem('coursehub.teacherPreview', JSON.stringify(!teacherPreview));
-    setSeen('');
-    location.hash = 'home';
-    setToast(instructor ? 'Demo sinh viên' : 'Demo giảng viên');
+    setToast(message);
   }
 
   return (
     <>
       <Header {...model} page={page} user={session?.user} unread={alertKey !== seen && upcoming.length > 0}
-        switchRole={switchRole} logout={() => logout('Bạn đã đăng xuất.')} />
+        logout={() => logout('Bạn đã đăng xuất.')} />
       <main className="wrap">
-        {loadError ? (
+        {!session ? (
+          <AuthScreen authView={authView} setAuthView={setAuthView} login={login} />
+        ) : loadError ? (
           <section className="panel">
             <Empty icon="info">
               <p role="alert">{loadError}</p>
               <button className="secondary" onClick={() => setRefresh(value => value + 1)}>Thử lại</button>
             </Empty>
           </section>
-        ) : !active ? <div role="status" className="loading">Đang tải học phần…</div>
+        ) : !course ? <div role="status" className="loading">Đang tải học phần…</div>
           : page === 'home' ? <Dashboard model={model} />
             : <Catalog key={page} page={page} filter={instructor ? 'all' : filter} model={model} />}
       </main>
-      <Footer demo={demo} open={open} />
-      {view && <CourseDialog key={view.type} view={view} model={model} close={() => setView(null)}
-        save={save} login={login} toggle={toggle} />}
+      <Footer />
+      {session && view && <CourseDialog key={view.type} view={view} model={model} close={() => setView(null)}
+        save={save} toggle={toggle} />}
       {toast && <div className="toast" role="status"><Icon name="done" size={18} />{toast}</div>}
     </>
   );

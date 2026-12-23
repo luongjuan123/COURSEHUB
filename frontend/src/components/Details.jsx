@@ -36,7 +36,7 @@ export function WeekDetails({ week, model, toggle }) {
               <Icon name="done" size={18} />{checked ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành'}
             </button>
           </div>
-          <small className="hint">{model.demo ? 'Tiến độ demo chỉ lưu trong thẻ này.' : 'Tiến độ tuần học được lưu trên trình duyệt này.'}</small>
+          <small className="hint">Tiến độ tuần học được lưu trên trình duyệt này.</small>
         </>
       )}
     </>
@@ -61,7 +61,7 @@ export function TaskDetails({ task, model }) {
         <>
           {task.submitted && (
             <div className="receipt">
-              <strong><Icon name="done" size={18} />{model.demo ? 'Đã nộp · Demo' : 'Đã nộp'}</strong>
+              <strong><Icon name="done" size={18} />Đã nộp</strong>
               {work?.submitted_at && <small>{formatDate(work.submitted_at)}</small>}
               {work?.file_key && <div>{work.file_key.split('/').pop()}</div>}
               {url && <a className="link" href={url} target="_blank" rel="noopener noreferrer">{url}<Icon name="external" size={15} /></a>}

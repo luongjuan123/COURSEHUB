@@ -44,7 +44,7 @@ async function request(path, { method = 'GET', body, signal, token } = {}) {
       403: 'Bạn không có quyền thực hiện thao tác này.',
       409: 'Thông tin này đã được sử dụng.',
       413: 'Tệp vượt quá giới hạn 10 MB.',
-      501: 'Máy chủ chưa hỗ trợ chức năng này. Bạn có thể tiếp tục với bản demo.',
+      501: 'Máy chủ chưa hỗ trợ chức năng này.',
     };
     const fallback = response.status >= 500
       ? 'Máy chủ tạm thời không khả dụng. Vui lòng thử lại sau.'

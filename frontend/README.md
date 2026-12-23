@@ -14,14 +14,13 @@ npm run dev
 
 Mở [CourseHub](http://localhost:5173). Lệnh `npm run build` tạo thư mục `dist/` cho Docker. Có thể dùng `npm run preview` để xem bản build.
 
-## Thử giao diện
+## Sử dụng giao diện
 
-- Khi chưa đăng nhập, ứng dụng hiển thị bản **Demo** với 10 tuần, 6 bài thực hành và 2 bài đã nộp. Chọn ảnh đại diện ở góc trên bên phải để đổi giữa sinh viên và giảng viên hoặc để đăng nhập, đăng ký.
+- Khi chưa đăng nhập, ứng dụng chỉ hiển thị màn hình **Đăng nhập / Đăng ký sinh viên** và không nạp dữ liệu hay tài khoản mẫu.
+- Sau khi đăng nhập, giao diện dùng vai trò và dữ liệu từ máy chủ. Phiên đăng nhập được giữ trong `sessionStorage` và xóa khi đăng xuất hoặc khi API trả 401. Dấu hoàn thành tuần lưu theo mã người dùng trong `localStorage` trên trình duyệt đó. Trạng thái nộp bài do máy chủ quản lý.
 - Chọn **Tiếp tục học** để xem tuần đầu tiên chưa hoàn thành. Dùng **Ctrl + K** hoặc **⌘ + K** để tìm theo chủ đề, tuần hay tên bài tập. Có thể gõ tiếng Việt không dấu.
 - Sinh viên lọc bài tập theo trạng thái, nộp liên kết HTTP(S) hoặc một tệp PDF/ZIP tối đa 10 MB và thêm ghi chú. Có thể thay thế hoặc xóa bài nộp trước hạn nếu bài tập còn mở.
-- Giảng viên có thể thêm, sửa, xóa bài tập và tuần học. Số tuần từ 1 đến 10 phải duy nhất. Để thử tạo tuần khi danh sách đã đủ 10 tuần, hãy dùng bản demo.
-- Trong demo, thay đổi và tiến độ được lưu theo thẻ trình duyệt. Khi chọn tệp chỉ có tên tệp được ghi nhận. Đóng thẻ để kết thúc phiên demo. Dữ liệu mẫu không được gửi lên API.
-- Sau khi đăng nhập, giao diện dùng vai trò và dữ liệu từ máy chủ. Phiên đăng nhập được giữ trong `sessionStorage` và xóa khi đăng xuất hoặc khi API trả 401. Dấu hoàn thành tuần lưu theo mã người dùng trong `localStorage` trên trình duyệt đó. Trạng thái nộp bài do máy chủ quản lý.
+- Giảng viên có thể thêm, sửa, xóa bài tập và tuần học. Số tuần từ 1 đến 10 phải duy nhất.
 
 ## Kết nối API
 

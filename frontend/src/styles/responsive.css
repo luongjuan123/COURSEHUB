@@ -1,7 +1,3 @@
-@media (max-width: 1250px) {
-  .sign-in { display: none; }
-}
-
 @media (max-width: 1150px) {
   .wrap { width: 94%; }
   .bar nav { gap: 18px; }
@@ -24,8 +20,6 @@
   .brand img { width: 35px; }
   .profile-text strong { display: none; }
   .profile-text small { line-height: 1.35; }
-  .demo-label { display: block; color: var(--accent); font-weight: 600; }
-  .demo-label::before { content: none; }
   .identity { gap: 6px; }
   .identity > svg { margin: 0; }
   .dashboard { grid-template-columns: minmax(0, 1fr) 306px; }
@@ -53,8 +47,6 @@
   .bar nav a svg { display: block; }
   .profile-text strong { display: block; }
   .profile-text small { max-width: none; }
-  .demo-label { display: inline; color: inherit; font-weight: inherit; }
-  .demo-label::before { content: ' · '; }
   .identity { gap: 9px; }
   .dashboard { grid-template-columns: 1fr; }
   aside { grid-template-columns: 1fr 1fr; align-items: start; }
@@ -118,8 +110,6 @@
   .identity { gap: 5px; }
   .identity > svg, .profile-text strong { display: none; }
   .profile-text small { font-size: 10.5px; }
-  .demo-label { display: block; color: var(--accent); font-weight: 600; }
-  .demo-label::before { content: none; }
   .avatar { height: 32px; width: 32px; font-size: 12px; }
   .profile { padding-left: 10px; margin-left: 4px; }
   .bar nav { height: 58px; margin-top: 7px; }
@@ -170,6 +160,8 @@
   .dialog-body h2 { font-size: 19px; }
   .dialog-body { padding: 16px 18px 22px; }
   .dialog-body .section-heading { margin-bottom: 12px; }
+  .auth-card { padding: 22px 18px; }
+  .auth-heading h1 { font-size: 22px; }
   .toast { bottom: 15px; }
 }
 

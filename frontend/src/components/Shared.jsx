@@ -9,7 +9,7 @@ const pages = [
   ['materials', 'folder', 'Tài liệu'],
 ];
 
-export function Header({ page, user, demo, instructor, unread, open, switchRole, logout }) {
+export function Header({ page, user, instructor, unread, open, logout }) {
   const [menu, setMenu] = useState(false);
   const wrapper = useRef(null);
   useEffect(() => {
@@ -26,8 +26,21 @@ export function Header({ page, user, demo, instructor, unread, open, switchRole,
     };
   }, []);
 
-  const name = user?.full_name || (instructor ? 'Hoàng Nam' : 'Minh Anh');
-  const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase();
+  if (!user) {
+    return (
+      <header className="top">
+        <div className="wrap bar">
+          <a className="brand" href="#home">
+            <img alt="" width="41" height="38" src="/coursehub.svg" />
+            <span>Course<b>Hub</b></span>
+          </a>
+        </div>
+      </header>
+    );
+  }
+
+  const name = user.full_name || user.email;
+  const initials = name.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase() || '?';
 
   return (
     <header className="top">
@@ -51,41 +64,29 @@ export function Header({ page, user, demo, instructor, unread, open, switchRole,
             <Icon name="bell" size={22} />{unread && <i className="dot" />}
           </button>
           <div className="profile" ref={wrapper}>
-            <button className="identity" aria-label={'Tài khoản ' + name + (demo ? ' · Demo' : '')}
+            <button className="identity" aria-label={'Tài khoản ' + name}
               aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <span className="avatar">{initials}</span>
               <span className="profile-text">
                 <strong>{name}</strong>
-                <small>{instructor ? 'Giảng viên' : 'Sinh viên'}{demo && <span className="demo-label">Demo</span>}</small>
+                <small>{instructor ? 'Giảng viên' : 'Sinh viên'}</small>
               </span>
               <Icon name="down" size={16} />
             </button>
             {menu && (
               <div className="popover" onClick={() => setMenu(false)}>
-                {demo ? (
-                  <>
-                    <p>{instructor ? 'Giảng viên' : 'Sinh viên'} · Dữ liệu demo chỉ lưu trong thẻ này.</p>
-                    <button onClick={() => open('login')}><Icon name="login" />Đăng nhập</button>
-                    <button onClick={() => open('register')}><Icon name="plus" />Đăng ký sinh viên</button>
-                    <button onClick={switchRole}><Icon name="switch" />Xem vai trò {instructor ? 'sinh viên' : 'giảng viên'}</button>
-                  </>
-                ) : (
-                  <>
-                    <p>{name} · {user.email}</p>
-                    <button onClick={logout}><Icon name="login" />Đăng xuất</button>
-                  </>
-                )}
+                <p>{name} · {user.email}</p>
+                <button onClick={logout}><Icon name="login" />Đăng xuất</button>
               </div>
             )}
           </div>
-          {demo && <button className="sign-in" onClick={() => open('login')}>Đăng nhập</button>}
         </div>
       </div>
     </header>
   );
 }
 
-export function Footer({ demo, open }) {
+export function Footer() {
   const [status, setStatus] = useState('');
   useEffect(() => {
     const controller = new AbortController();
@@ -97,7 +98,6 @@ export function Footer({ demo, open }) {
   return (
     <footer className="wrap">
       <span>CourseHub Cloud</span>
-      {demo && <span>Bản demo · <button className="link" onClick={() => open('login')}>Đăng nhập</button></span>}
       <span className={'connection ' + status}>{status === 'online' ? 'Máy chủ đã kết nối' : status ? 'Máy chủ ngoại tuyến' : 'Đang kết nối'}</span>
     </footer>
   );

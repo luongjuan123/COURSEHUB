@@ -133,10 +133,8 @@ export function Submission({ task, model, save, ...form }) {
     } else {
       if (fileIssue || fileError(file)) throw new Error(fileIssue || fileError(file));
       data.file = file;
-      if (!model.demo) {
-        body = new FormData();
-        Object.entries(data).forEach(([key, value]) => body.append(key, value));
-      }
+      body = new FormData();
+      Object.entries(data).forEach(([key, value]) => body.append(key, value));
     }
     return save('submissions', task.submitted ? 'PUT' : 'POST', existing?.id, body);
   }
@@ -144,7 +142,6 @@ export function Submission({ task, model, save, ...form }) {
     <Form {...form} submit={submit} disabled={mode === 'file' && !!fileIssue}
       label={task.submitted ? 'Cập nhật bài nộp' : 'Nộp bài'}>
       <strong>{task.title}</strong>
-      {model.demo && <p className="notice">Bản demo chỉ ghi nhận tên tệp, liên kết và ghi chú trong thẻ này. Bài chưa được gửi cho giảng viên.</p>}
       <div className="filters">
         {['file', 'url'].map(key => (
           <button type="button" key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>
